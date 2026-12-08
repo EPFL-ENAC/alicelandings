@@ -13,6 +13,11 @@ onMounted(() => {
   <v-container>
     <h1>A Propos</h1>
     <br />
-    <a href="https://www.epfl.ch/labs/alice/" target="_blank">ALICE</a>
+    <a
+      href="https://www.epfl.ch/labs/alice/"
+      target="_blank"
+      rel="noopener noreferrer"
+      >ALICE</a
+    >
   </v-container>
 </template>

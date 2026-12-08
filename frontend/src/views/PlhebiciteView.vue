@@ -234,7 +234,7 @@ watch(selectedTreeviewItems, async (value) => {
           Genève
         </span>
       </div>
-      <a href="https://epfl.ch" target="_blank">
+      <a href="https://epfl.ch" target="_blank" rel="noopener noreferrer">
         <v-img src="/logo/EPFL_Logo_184X53.svg" height="50px" width="100px" />
       </a>
       <v-btn
@@ -339,6 +339,7 @@ watch(selectedTreeviewItems, async (value) => {
                 <a
                   href="https://www.epfl.ch/schools/enac/les-defis-du-developpement-durable/clusters-fr/enac-interdisciplinary-cluster-grants-fr/enac-cluster-grants-selected-projects-2020/planning-for-healthier-and-biodiverse-cities-%e2%80%a8linking-neighbourhoods-through-active-mobility-and-landscape-infrastructure/"
                   target="_blank"
+                  rel="noopener noreferrer"
                 >
                   Link
                 </a>
@@ -351,6 +352,7 @@ watch(selectedTreeviewItems, async (value) => {
                 <a
                   href="https://www.epfl.ch/schools/enac/about/data-at-enac/enac-it4research/"
                   target="_blank"
+                  rel="noopener noreferrer"
                 >
                   ENAC-IT4R
                 </a>
@@ -380,33 +382,49 @@ watch(selectedTreeviewItems, async (value) => {
                 <a
                   href="https://people.epfl.ch/lucia.jalonoyarzun"
                   target="_blank"
+                  rel="noopener noreferrer"
                   >Lucía Jalón Oyarzun (ALICE)</a
                 ><br />
                 <a
                   href="https://people.epfl.ch/marco.vieiraruas"
                   target="_blank"
+                  rel="noopener noreferrer"
                   >Marco Vieira Ruas (LASIG)</a
                 ><br />
                 <a
                   href="https://people.epfl.ch/emmanuelle.agustoni"
                   target="_blank"
+                  rel="noopener noreferrer"
                   >Emmanuelle Agustoni (ALICE)</a
                 ><br />
-                <a href="https://people.epfl.ch/aurele.pulfer" target="_blank"
+                <a
+                  href="https://people.epfl.ch/aurele.pulfer"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   >Aurèle Pulfer (ALICE)</a
                 ><br />
-                <a href="https://people.epfl.ch/david.tang" target="_blank"
+                <a
+                  href="https://people.epfl.ch/david.tang"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   >David Tang (IT4R)</a
                 ><br />
-                <a href="https://people.epfl.ch/charlotte.weil" target="_blank"
+                <a
+                  href="https://people.epfl.ch/charlotte.weil"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   >Charlotte Weil (IT4R)</a
                 ><br />
-                <a href="https://people.epfl.ch/antonin.mack" target="_blank"
+                <a
+                  href="https://people.epfl.ch/antonin.mack"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   >Antonin Mack (ALICE)</a
                 ><br />
                 <a
                   href="https://www.linkedin.com/in/valentin-moullet-a4a93566/"
                   target="_blank"
+                  rel="noopener noreferrer"
                   >Valentin Moullet (civiliste chez IT4R)</a
                 >
               </p>
@@ -421,17 +439,29 @@ watch(selectedTreeviewItems, async (value) => {
                 <a href="tel:+41216933203">+41 21 693 32 03</a>
               </p>
               <div class="d-flex">
-                <a href="https://epfl.ch/" target="_blank">
+                <a
+                  href="https://epfl.ch/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   <v-img
                     src="/logo/EPFL_Logo_184X53.svg"
                     height="50px"
                     width="100px"
                   />
                 </a>
-                <a href="https://www.epfl.ch/labs/alice/" target="_blank">
+                <a
+                  href="https://www.epfl.ch/labs/alice/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   <v-img src="/logo/alice.png" height="50px" width="100px" />
                 </a>
-                <a href="https://www.epfl.ch/labs/lasig/" target="_blank">
+                <a
+                  href="https://www.epfl.ch/labs/lasig/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   <v-img src="/logo/lasig.png" height="50px" width="100px" />
                 </a>
               </div>
@@ -589,11 +619,13 @@ watch(selectedTreeviewItems, async (value) => {
                 <a
                   href="https://www.epfl.ch/about/overview/fr/reglements-et-directives/mentions-legales/"
                   target="_blank"
+                  rel="noopener noreferrer"
                   >Mentions légales</a
                 ><br />
                 <a
                   href="https://go.epfl.ch/protection-des-donnees/"
                   target="_blank"
+                  rel="noopener noreferrer"
                   >Protection des données</a
                 >
               </p>

@@ -38,7 +38,7 @@ export const swisstopoCrs: CRS = new L.Proj.CRS("EPSG:2056", EPSG_2056, {
 // https://api3.geo.admin.ch/services/sdiservices.html#gettile
 export const swisstopoSubdomains = "0123456789";
 export const swisstopoAttribution =
-  '&copy; <a target="_blank" href="https://www.swisstopo.admin.ch/en/home.html">swisstopo</a>';
+  '&copy; <a target="_blank" rel="noopener noreferrer" href="https://www.swisstopo.admin.ch/en/home.html">swisstopo</a>';
 
 // https://ge.ch/sitgags2/rest/services/RASTER/PLAN_SITG/MapServer/WMTS/1.0.0/WMTSCapabilities.xml
 export const sitgCrs = new L.Proj.CRS("EPSG:2056", EPSG_2056, {
