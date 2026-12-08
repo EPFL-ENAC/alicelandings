@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { EPSG_2056, EPSG_21781 } from "@/utils/leaflet";
-import { BaseLayer, MapGroupItem, MapLayer } from "@/utils/webMap";
-import { identify } from "geoblaze";
-import parseGeoRaster from "georaster";
-import GeoRasterLayer, { GeoRaster } from "georaster-layer-for-leaflet";
+import {
+  BaseLayer,
+  loadGeoRasterLayer,
+  MapGroupItem,
+  MapLayer,
+  parseGeoRaster,
+} from "@/utils/webMap";
+import type { GeoRaster } from "georaster-layer-for-leaflet";
 import {
   Control,
   control,
@@ -90,10 +94,12 @@ onMounted(() => {
           (${e.latlng.lat.toFixed(4)}; ${e.latlng.lng.toFixed(4)})`;
         container.innerHTML = positionText;
         const id = ++mousemoveId;
-        const lookups = demGeorasters.value.map((georaster) =>
-          identify(georaster, [point.x, point.y])
-        );
         (async () => {
+          // geoblaze is large, so the browser loads it at first use.
+          const { identify } = await import("geoblaze");
+          const lookups = demGeorasters.value.map((georaster) =>
+            identify(georaster, [point.x, point.y])
+          );
           let altitude: number | null = null;
           for (const lookup of lookups) {
             // The first DEM that has a value here wins. 0 means no data.
@@ -160,14 +166,16 @@ onMounted(() => {
   if (props.printable) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (control as any).browserPrint().addTo(leafletMap);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (Control as any).BrowserPrint.Utils.registerLayer(
-      GeoRasterLayer,
-      "GeoRasterLayer",
+    loadGeoRasterLayer().then((GeoRasterLayer) =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      function (layer: any) {
-        return new GeoRasterLayer(layer.options);
-      }
+      (Control as any).BrowserPrint.Utils.registerLayer(
+        GeoRasterLayer,
+        "GeoRasterLayer",
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        function (layer: any) {
+          return new GeoRasterLayer(layer.options);
+        }
+      )
     );
   }
 
@@ -178,8 +186,12 @@ watch(
   () => props.dems,
   (dems) => {
     demGeorasters.value = [];
+    if (dems.length) {
+      // Start the download now, so that the first altitude lookup is fast.
+      import("geoblaze");
+    }
     dems.forEach((dem) => {
-      parseGeoRaster(dem).then((georaster: GeoRaster) => {
+      parseGeoRaster(dem).then((georaster) => {
         demGeorasters.value.push(georaster);
         triggerRef(demGeorasters);
       });

@@ -4,8 +4,7 @@ import { getPointToLayer, getStyle } from "@/utils/leaflet-sld";
 import { Color } from "@/utils/vuetify";
 import interpolate from "color-interpolate";
 import { Feature, FeatureCollection } from "geojson";
-import parseGeoRaster from "georaster";
-import GeoRasterLayer, { GeoRaster } from "georaster-layer-for-leaflet";
+import type { GeoRaster } from "georaster-layer-for-leaflet";
 import L, {
   CRS,
   GeoJSON,
@@ -129,37 +128,39 @@ export abstract class MapItem {
     const color: Color | undefined = this.color;
     switch (this.mimeType) {
       case "image/tiff":
-        return this.geoRaster().then((georaster: ExtendedGeoRaster) => {
-          if (color && georaster.mins[0] === 0) {
-            georaster.noDataValue = 0;
-          }
-          const colorScale: ColorScale | undefined = color
-            ? {
-                colorMin: color.lighten5,
-                colorMax: color.darken4,
-                valueMin: georaster.mins[0],
-                valueMax: georaster.maxs[0],
-              }
-            : undefined;
-          return new GeoRasterLayer({
-            georaster: georaster,
-            pixelValuesToColorFn: colorScale
-              ? (values) => {
-                  if (values[0] === georaster.noDataValue) {
-                    return colors.shades.transparent;
-                  }
-                  const palette = interpolate([
-                    colorScale.colorMin,
-                    colorScale.colorMax,
-                  ]);
-                  const value =
-                    (values[0] - georaster.mins[0]) / georaster.ranges[0];
-                  return palette(value);
+        return Promise.all([this.geoRaster(), loadGeoRasterLayer()]).then(
+          ([georaster, GeoRasterLayer]) => {
+            if (color && georaster.mins[0] === 0) {
+              georaster.noDataValue = 0;
+            }
+            const colorScale: ColorScale | undefined = color
+              ? {
+                  colorMin: color.lighten5,
+                  colorMax: color.darken4,
+                  valueMin: georaster.mins[0],
+                  valueMax: georaster.maxs[0],
                 }
-              : undefined,
-            resolution: 128,
-          });
-        });
+              : undefined;
+            return new GeoRasterLayer({
+              georaster: georaster,
+              pixelValuesToColorFn: colorScale
+                ? (values) => {
+                    if (values[0] === georaster.noDataValue) {
+                      return colors.shades.transparent;
+                    }
+                    const palette = interpolate([
+                      colorScale.colorMin,
+                      colorScale.colorMax,
+                    ]);
+                    const value =
+                      (values[0] - georaster.mins[0]) / georaster.ranges[0];
+                    return palette(value);
+                  }
+                : undefined,
+              resolution: 128,
+            });
+          }
+        );
       case "application/zip":
       case "application/x-zip-compressed":
         return this.arrayBuffer()
@@ -350,4 +351,16 @@ export async function fetchOk(url: string): Promise<Response> {
     throw new Error(`${response.status} ${url}`);
   }
   return response;
+}
+
+// The raster libraries are large, so the browser loads them at first use and
+// not with the page.
+export async function parseGeoRaster(
+  input: string | ArrayBuffer
+): Promise<ExtendedGeoRaster> {
+  return (await import("georaster")).default(input);
+}
+
+export async function loadGeoRasterLayer() {
+  return (await import("georaster-layer-for-leaflet")).default;
 }
