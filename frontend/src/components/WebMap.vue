@@ -22,8 +22,6 @@ import "leaflet.heat";
 import { clone, sortBy } from "lodash";
 import proj4 from "proj4";
 import "proj4leaflet";
-import { concat, from, Subscription } from "rxjs";
-import { first, map } from "rxjs/operators";
 import {
   computed,
   markRaw,
@@ -66,7 +64,9 @@ const selectedCrs = shallowRef<CRS>();
 const loading = ref<boolean>(false);
 const layers = ref<MapLayer[]>([]);
 const demGeorasters = shallowRef<GeoRaster[]>([]);
-const mousemoveSubscription = shallowRef<Subscription>();
+// Each pointer event takes a new number, so a slow altitude lookup can tell
+// that it is stale.
+let mousemoveId = 0;
 
 const crs = computed<CRS>(() => {
   return (
@@ -89,29 +89,32 @@ onMounted(() => {
         const positionText = `Lat/Lon:
           (${e.latlng.lat.toFixed(4)}; ${e.latlng.lng.toFixed(4)})`;
         container.innerHTML = positionText;
-        mousemoveSubscription.value?.unsubscribe();
-        mousemoveSubscription.value = concat(
-          ...demGeorasters.value
-            .map((georaster) => identify(georaster, [point.x, point.y]))
-            .filter((promise): promise is Promise<number[]> => promise !== null)
-            .map((promise) => from(promise))
-        )
-          .pipe(
-            map((values) => values[0]),
-            first((altitude) => !!altitude, null) // defined && !== 0
-          )
-          .subscribe((altitude) => {
-            container.innerHTML =
-              altitude !== null
-                ? [`Altitude: ${altitude.toFixed(0)} m`, positionText].join(
-                    "<br>"
-                  )
-                : positionText;
-          });
+        const id = ++mousemoveId;
+        const lookups = demGeorasters.value.map((georaster) =>
+          identify(georaster, [point.x, point.y])
+        );
+        (async () => {
+          let altitude: number | null = null;
+          for (const lookup of lookups) {
+            // The first DEM that has a value here wins. 0 means no data.
+            altitude = (await lookup)?.[0] || null;
+            if (altitude) {
+              break;
+            }
+          }
+          if (id !== mousemoveId) {
+            return;
+          }
+          container.innerHTML =
+            altitude !== null
+              ? [`Altitude: ${altitude.toFixed(0)} m`, positionText].join(
+                  "<br>"
+                )
+              : positionText;
+        })();
       });
       leafletMap.addEventListener("mouseout", () => {
-        mousemoveSubscription.value?.unsubscribe();
-        mousemoveSubscription.value = undefined;
+        mousemoveId++;
         container.innerHTML = "";
       });
       return container;

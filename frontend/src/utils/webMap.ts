@@ -2,7 +2,6 @@ import { HeatLayerOptions } from "@/plugins/leaflet-heat";
 import { RasterTileLayer, TileLayerProp } from "@/utils/leaflet";
 import { getPointToLayer, getStyle } from "@/utils/leaflet-sld";
 import { Color } from "@/utils/vuetify";
-import axios from "axios";
 import interpolate from "color-interpolate";
 import { Feature, FeatureCollection } from "geojson";
 import parseGeoRaster from "georaster";
@@ -65,9 +64,7 @@ export abstract class MapItem {
   async style(): Promise<string | undefined> {
     if (this.option?.styleUrl) {
       try {
-        return await (
-          await axios.get(this.option?.styleUrl, { responseType: "text" })
-        ).data;
+        return await (await fetchOk(this.option.styleUrl)).text();
       } catch (e) {
         console.debug(e);
       }
@@ -239,10 +236,7 @@ export class UrlMapItem extends MapItem {
   }
 
   async arrayBuffer(): Promise<ArrayBuffer> {
-    const response = await axios.get(this.url, {
-      responseType: "arraybuffer",
-    });
-    return response.data;
+    return (await fetchOk(this.url)).arrayBuffer();
   }
 
   geoRaster(): Promise<ExtendedGeoRaster> {
@@ -250,10 +244,7 @@ export class UrlMapItem extends MapItem {
   }
 
   async json<T>(): Promise<T> {
-    const response = await axios.get(this.url, {
-      responseType: "json",
-    });
-    return response.data;
+    return (await fetchOk(this.url)).json();
   }
 }
 
@@ -350,4 +341,13 @@ interface ExtendedGeoRaster extends GeoRaster {
   mins: number[];
   maxs: number[];
   ranges: number[];
+}
+
+// fetch resolves on HTTP errors such as 404, so this throws for them.
+export async function fetchOk(url: string): Promise<Response> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`${response.status} ${url}`);
+  }
+  return response;
 }

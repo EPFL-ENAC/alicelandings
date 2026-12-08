@@ -16,12 +16,35 @@ import "leaflet.pattern";
 import { escape, round } from "lodash";
 import "proj4leaflet";
 import colors from "vuetify/util/colors";
-import xpath from "xpath";
 
-const select = xpath.useNamespaces({
+const namespaces: Record<string, string> = {
   ogc: "http://www.opengis.net/ogc",
   se: "http://www.opengis.net/se",
-});
+};
+
+/** Runs an XPath expression: every match, or only the first if `single`. */
+function select(
+  expression: string,
+  node: Node,
+  single = false
+): Node | Node[] | undefined {
+  const result = (node.ownerDocument ?? (node as Document)).evaluate(
+    expression,
+    node,
+    (prefix) => namespaces[prefix ?? ""] ?? null,
+    single
+      ? XPathResult.FIRST_ORDERED_NODE_TYPE
+      : XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,
+    null
+  );
+  if (single) {
+    return result.singleNodeValue ?? undefined;
+  }
+  return Array.from(
+    { length: result.snapshotLength },
+    (_, index) => result.snapshotItem(index) as Node
+  );
+}
 // https://github.com/orfon/Leaflet.SLD/blob/master/leaflet.sld.js
 const attributeNameMapping = new Map<string, keyof PathOptions>([
   ["fill", "fillColor"],

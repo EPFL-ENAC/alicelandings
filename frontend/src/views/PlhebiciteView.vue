@@ -13,13 +13,13 @@ import { getBooleanFromString } from "@/utils/utils";
 import { TreeviewItem } from "@/utils/vuetify";
 import {
   BaseLayer,
+  fetchOk,
   HeatmapMapItem,
   MapGroupItem,
   MapItem,
   TileMapItem,
   UrlMapItem,
 } from "@/utils/webMap";
-import axios from "axios";
 import { Feature } from "geojson";
 import L, {
   Bounds,
@@ -769,9 +769,7 @@ async function getMapItem(layerItem: LayerItem): Promise<MapItem[]> {
   switch (layerItem.type) {
     case "url": {
       if (layerItem.url.endsWith("metadata.json")) {
-        const metadata = await axios
-          .get<Metadata>(layerItem.url)
-          .then((response) => response.data);
+        const metadata: Metadata = await (await fetchOk(layerItem.url)).json();
         const prefix = layerItem.url.replace("metadata.json", "");
         return metadata.layers.map(
           (layer) =>
