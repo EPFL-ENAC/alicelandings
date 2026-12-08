@@ -18,10 +18,10 @@ npm run serve
 npm run build
 ```
 
-### Run your unit tests
+### Checks the types
 
 ```
-npm run test:unit
+npm run type-check
 ```
 
 ### Lints and fixes files
@@ -32,4 +32,4 @@ npm run lint
 
 ### Customize configuration
 
-See [Configuration Reference](https://cli.vuejs.org/config/).
+See the [Vite configuration reference](https://vite.dev/config/).

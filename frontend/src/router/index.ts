@@ -1,9 +1,6 @@
-import Vue from "vue";
-import VueRouter, { RouteConfig } from "vue-router";
+import { createRouter, createWebHistory, RouteRecordRaw } from "vue-router";
 
-Vue.use(VueRouter);
-
-const routes: Array<RouteConfig> = [
+const routes: RouteRecordRaw[] = [
   {
     path: "/",
     redirect: "/plhebicite",
@@ -11,31 +8,21 @@ const routes: Array<RouteConfig> = [
   {
     path: "/plhebicite",
     name: "Plhebicite",
-    component: () =>
-      import(
-        /* webpackChunkName: "plhebicite" */ "../views/PlhebiciteView.vue"
-      ),
+    component: () => import("../views/PlhebiciteView.vue"),
   },
   {
     path: "/playground",
     name: "Playground",
-    component: () =>
-      import(
-        /* webpackChunkName: "playground" */ "../views/PlaygroundView.vue"
-      ),
+    component: () => import("../views/PlaygroundView.vue"),
   },
   {
     path: "/about",
     name: "About",
-    component: () =>
-      import(/* webpackChunkName: "about" */ "../views/AboutView.vue"),
+    component: () => import("../views/AboutView.vue"),
   },
 ];
 
-const router = new VueRouter({
-  mode: "history",
-  base: process.env.BASE_URL,
+export default createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes,
 });
-
-export default router;

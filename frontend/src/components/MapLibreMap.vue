@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { DivControl } from "@/utils/control";
+import { escape } from "lodash";
 import {
   FullscreenControl,
   GeolocateControl,
@@ -11,16 +12,8 @@ import {
   type LngLatLike,
   type StyleSpecification,
 } from "maplibre-gl";
-import { escape } from "lodash";
 import "maplibre-gl/dist/maplibre-gl.css";
-import {
-  defineExpose,
-  defineProps,
-  onMounted,
-  ref,
-  watch,
-  withDefaults,
-} from "vue";
+import { onMounted, ref, watch } from "vue";
 
 defineExpose({
   update,

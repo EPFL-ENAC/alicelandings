@@ -21,7 +21,7 @@ import {
 } from "@/utils/webMap";
 import axios from "axios";
 import { Feature } from "geojson";
-import {
+import L, {
   Bounds,
   IconOptions,
   PathOptions,
@@ -30,7 +30,8 @@ import {
   TileLayerOptions,
 } from "leaflet";
 import { chain, random } from "lodash";
-import { onMounted, ref, watch } from "vue";
+import "proj4leaflet";
+import { onMounted, ref, shallowRef, watch } from "vue";
 
 const appStore = useAppStore();
 const baseLayers: BaseLayer[] = [
@@ -56,7 +57,6 @@ const categories: Category[] = [
     name: "Cartographie affective de Vernier",
     description:
       "Ces cartographies affectives représentent l'espace urbain vécu dans Vernier à travers quinze entretiens réalisés avec des habitant.e.s nous guidant à travers la commune.",
-    active: true,
     layers: [
       {
         name: "01 La forêt tropicale",
@@ -125,7 +125,6 @@ const categories: Category[] = [
     name: "Atlas des paysages de mobilité",
     description:
       "Cet Atlas, organisé selon dix grands thèmes et presque cinquante sous-thèmes, recueille une série de voix (citations) sur la relation entre mobilité et environnement. Ces cartes sont constituées autant de témoignages de citoyen.ne.s, que de sources historiques et d’analyses géographiques. ",
-    active: false,
     layers: [
       {
         name: "Attachement au lieu et étendue spatiale",
@@ -202,7 +201,7 @@ const categories: Category[] = [
                   {
                     type: "tile",
                     url: "atlas/analyses/mobility_index/20220614_hexa_range_code_grid_tot_vn_2056_v17_shp_df_weighted_20210917_ALL/{z}/{x}/{y}.png",
-                    crs: new Proj.CRS("EPSG:2056", EPSG_2056, {
+                    crs: new L.Proj.CRS("EPSG:2056", EPSG_2056, {
                       origin: [2493617.3434664933, 1120234.04876646609],
                       resolutions: [
                         24.8222344368640009, 12.4111172184320004,
@@ -471,7 +470,6 @@ const categories: Category[] = [
     name: "Contextes et fonds de carte",
     description:
       "Les supports de carte facilitent la lecture du territoire. Cependant ils tendent à figer ce même territoire en des images conventionnelles et bien souvent administratives ou routières. C’est pourquoi chaque chapitre propose différentes couches de cartes à tester par vous-même. <br>Vous trouverez dans cette section des cartes plus générales pour vous situer facilement.",
-    active: false,
     layers: [
       {
         name: "Fond de carte ALICE",
@@ -479,7 +477,7 @@ const categories: Category[] = [
           {
             type: "tile",
             url: "general/basemap/general_basemap/{z}/{x}/{y}.png",
-            crs: new Proj.CRS("EPSG:2056", EPSG_2056, {
+            crs: new L.Proj.CRS("EPSG:2056", EPSG_2056, {
               origin: [2491284.60725472914, 1123583.6651326362],
               resolutions: [
                 54.1325883203840021, 27.0662941601920011, 13.5331470800960005,
@@ -545,7 +543,9 @@ const lasiglegendItems: { color: string; text: string }[] = [
 
 const webMap = ref<InstanceType<typeof WebMap>>();
 const zoom = ref<number>(22);
-const selectedTreeviewItems = ref<TreeviewItem<Layer>[][]>([]);
+// shallowRef: the items hold Leaflet objects, which must not become reactive.
+const selectedTreeviewItems = shallowRef<TreeviewItem<Layer>[][]>([]);
+const openedCategoryIds = ref<CategoryId[]>(["mapping"]);
 const mapItems = ref<MapGroupItem[]>([]);
 const selectedCategoryId = ref<CategoryId>("mapping");
 const lastSelectedLayerIds = ref<Set<string>>(new Set());
@@ -635,7 +635,7 @@ function getInterviewChildren(id: string, voiceCallout = true): Layer[] {
         {
           type: "tile",
           url: `interview/horizons/int_${id}_horizons/{z}/{x}/{y}.png`,
-          crs: new Proj.CRS("EPSG:2056", EPSG_2056, {
+          crs: new L.Proj.CRS("EPSG:2056", EPSG_2056, {
             origin: [2493710.47854159307, 1121568.0334584068],
             resolutions: [
               27.0666760742400001, 13.5333380371200001, 6.76666901856000003,
@@ -679,7 +679,7 @@ function getAtlasChildren(
     cadreItems.push({
       type: "tile",
       url: `atlas/cadre/atlas_${id}_${name}_cadre/{z}/{x}/{y}.png`,
-      crs: new Proj.CRS("EPSG:2056", EPSG_2056, {
+      crs: new L.Proj.CRS("EPSG:2056", EPSG_2056, {
         origin: [2491284.74821705418, 1123583.5241703114],
         resolutions: [
           72.1788214780160047, 36.0894107390080023, 18.0447053695040012,
@@ -702,7 +702,7 @@ function getAtlasChildren(
             type: "url",
             url: `atlas/figure/atlas_${id}_${name}${suffix}_figure.geojson`,
             style: true,
-          } as LayerItem)
+          }) as LayerItem
       )
     );
   }
@@ -710,7 +710,7 @@ function getAtlasChildren(
     figureItems.push({
       type: "tile",
       url: `atlas/figure/atlas_${id}_${name}_figure/{z}/{x}/{y}.png`,
-      crs: new Proj.CRS("EPSG:2056", EPSG_2056, {
+      crs: new L.Proj.CRS("EPSG:2056", EPSG_2056, {
         origin: [2491284.74821705418, 1123583.5241703114],
         resolutions: [
           72.1788214780160047, 36.0894107390080023, 18.0447053695040012,
@@ -813,7 +813,7 @@ async function getMapItem(layerItem: LayerItem): Promise<MapItem[]> {
   }
 }
 function getDataUrl(path: string): string {
-  return `${process.env.VUE_APP_DATA_URL}/${path}`;
+  return `${import.meta.env.VITE_DATA_URL}/${path}`;
 }
 function getTreeviewItems(
   layers: Layer[],
@@ -841,20 +841,27 @@ function getTreeviewItems(
     };
   });
 }
-function clickCategory(category: Category): void {
-  if (!category.active) {
-    selectedCategoryId.value = category.id;
-    switch (category.id) {
+function selectItems(index: number, items: TreeviewItem<Layer>[]): void {
+  selectedTreeviewItems.value = categories.map((_, i) =>
+    i === index ? items : (selectedTreeviewItems.value[i] ?? [])
+  );
+}
+function openCategory(ids: unknown): void {
+  const id = (ids as CategoryId[])[0];
+  if (id && id !== selectedCategoryId.value) {
+    selectedCategoryId.value = id;
+    switch (id) {
       case "mapping":
-        selectedTreeviewItems.value[1] = [];
+        selectItems(1, []);
         break;
       case "atlas":
-        selectedTreeviewItems.value[0] = [];
+        selectItems(0, []);
         break;
     }
   }
 }
-function clickLayer(): void {
+function clickLayer(index: number, items: unknown): void {
+  selectItems(index, items as TreeviewItem<Layer>[]);
   const selectedLayerIds = selectedTreeviewItems.value
     .flat()
     .map((item) => item.id);
@@ -870,8 +877,18 @@ function clickLayer(): void {
     newIds = new Set(Array.from(newIds).map((id) => id.substring(0, index)));
   }
   if (newIds.size > 0) {
-    lastSelectedLayerId.value = newIds.values().next().value;
+    lastSelectedLayerId.value = newIds.values().next().value ?? "";
   }
+}
+
+const treeviewItems = categories.map((category) =>
+  getTreeviewItems(category.layers, category.id)
+);
+function getLeaves(item: TreeviewItem<Layer>): TreeviewItem<Layer>[] {
+  return item.children ? item.children.flatMap(getLeaves) : [item];
+}
+function getTreeviewItemProps(item: Record<string, unknown>) {
+  return { disabled: item.disabled };
 }
 
 onMounted(() => {
@@ -879,53 +896,46 @@ onMounted(() => {
   const preselectedIndex = random(layers.length - 1);
   layers[preselectedIndex].selected = true;
 
-  selectedTreeviewItems.value = categories.map((category) =>
-    getTreeviewItems(category.layers, category.id, (layer) => !!layer.selected)
+  // The tree view takes leaf items only: select the leaves of the layer.
+  selectedTreeviewItems.value = treeviewItems.map((items) =>
+    items.filter((item) => item.value.selected).flatMap(getLeaves)
   );
 });
 
 watch(fullscreen, () => window.dispatchEvent(new Event("resize")));
-watch(
-  selectedTreeviewItems,
-  async (value) => {
-    let zIndex = 0;
-    const items: MapGroupItem[] = await Promise.all(
-      value
-        .flat()
-        .flatMap((item) => item.children ?? [item])
-        .map(async (item) => {
-          const mapItems = await Promise.all(
-            (item.value.items ?? [])
-              .filter((layerItem): layerItem is LayerItem => !!layerItem)
-              .map((layerItem) => getMapItem(layerItem))
-          ).then((items) => items.flat());
-          return {
-            id: item.id,
-            zIndex: zIndex--,
-            children: mapItems,
-          } as MapGroupItem;
-        })
-    );
-    items.push({
-      id: "repere",
-      zIndex: zIndex--,
-      children: [
-        new UrlMapItem(
-          getDataUrl("general/repere/general_background_repere.geojson"),
-          {
-            styleUrl: getDataUrl(
-              "general/repere/general_background_repere.sld"
-            ),
-          }
-        ),
-      ],
-    });
-    mapItems.value = items;
-  },
-  {
-    deep: true,
-  }
-);
+watch(selectedTreeviewItems, async (value) => {
+  let zIndex = 0;
+  const items: MapGroupItem[] = await Promise.all(
+    value
+      .flat()
+      .flatMap((item) => item.children ?? [item])
+      .map(async (item) => {
+        const mapItems = await Promise.all(
+          (item.value.items ?? [])
+            .filter((layerItem): layerItem is LayerItem => !!layerItem)
+            .map((layerItem) => getMapItem(layerItem))
+        ).then((items) => items.flat());
+        return {
+          id: item.id,
+          zIndex: zIndex--,
+          children: mapItems,
+        } as MapGroupItem;
+      })
+  );
+  items.push({
+    id: "repere",
+    zIndex: zIndex--,
+    children: [
+      new UrlMapItem(
+        getDataUrl("general/repere/general_background_repere.geojson"),
+        {
+          styleUrl: getDataUrl("general/repere/general_background_repere.sld"),
+        }
+      ),
+    ],
+  });
+  mapItems.value = items;
+});
 
 type CategoryId = "mapping" | "atlas" | "environment";
 
@@ -933,7 +943,6 @@ interface Category {
   id: CategoryId;
   name: string;
   description: string;
-  active: boolean;
   layers: Layer[];
 }
 
@@ -981,60 +990,70 @@ interface HeatmapLayerItem {
         </span>
       </div>
       <a href="https://epfl.ch" target="_blank">
-        <v-img
-          contain
-          src="/logo/EPFL_Logo_184X53.svg"
-          height="50px"
-          width="100px"
-        />
+        <v-img src="/logo/EPFL_Logo_184X53.svg" height="50px" width="100px" />
       </a>
       <v-btn
         icon
+        variant="text"
         color="primary"
         class="ml-3"
         @click="fullscreen = !fullscreen"
       >
-        <v-icon x-large>{{
+        <v-icon size="x-large">{{
           fullscreen ? "mdi-fullscreen-exit" : "mdi-fullscreen"
         }}</v-icon>
       </v-btn>
-      <v-btn icon color="primary" class="ml-3" @click="appStore.toggleAppBar">
-        <v-icon x-large>mdi-menu</v-icon>
+      <v-btn
+        icon
+        variant="text"
+        color="primary"
+        class="ml-3"
+        @click="appStore.toggleAppBar"
+      >
+        <v-icon size="x-large">mdi-menu</v-icon>
       </v-btn>
     </div>
     <v-divider />
     <div class="flex-grow-1 d-flex flex-row">
       <div v-if="!fullscreen" class="d-flex flex-column">
         <div class="flex-even">
-          <v-list dense width="330" height="100%">
+          <v-list
+            v-model:opened="openedCategoryIds"
+            density="compact"
+            open-strategy="single"
+            width="330"
+            height="100%"
+            @update:opened="openCategory"
+          >
             <v-list-group
               v-for="(item, index) in categories"
               :key="index"
-              v-model="item.active"
-              color
-              no-action
-              @click="clickCategory(item)"
+              :value="item.id"
             >
-              <template #activator>
-                <v-list-item-content>
+              <template #activator="{ props: activatorProps }">
+                <v-list-item v-bind="activatorProps">
                   <v-list-item-title class="font-weight-black">
                     <h3>{{ item.name }}</h3>
                   </v-list-item-title>
-                </v-list-item-content>
+                </v-list-item>
               </template>
               <!-- eslint-disable-next-line vue/no-v-html -->
               <p class="mx-3" v-html="item.description" />
               <v-treeview
-                v-model="selectedTreeviewItems[index]"
-                dense
-                :items="getTreeviewItems(item.layers, item.id)"
-                off-icon="mdi-square-outline"
-                on-icon="mdi-square"
+                :model-value="selectedTreeviewItems[index]"
+                density="compact"
+                :items="treeviewItems[index]"
+                item-title="name"
+                item-value="id"
+                :item-props="getTreeviewItemProps"
+                false-icon="mdi-square-outline"
+                true-icon="mdi-square"
                 indeterminate-icon="mdi-square"
                 return-object
                 selectable
+                select-strategy="classic"
                 selected-color="secondary"
-                @input="clickLayer"
+                @update:model-value="clickLayer(index, $event)"
               />
             </v-list-group>
           </v-list>
@@ -1042,8 +1061,12 @@ interface HeatmapLayerItem {
         <v-divider />
         <div class="d-flex">
           <simple-dialog class="flex-even">
-            <template #activator="{ on, attrs }">
-              <v-btn v-bind="attrs" class="flex-even btn-left" text v-on="on">
+            <template #activator="{ props: activatorProps }">
+              <v-btn
+                v-bind="activatorProps"
+                class="flex-even btn-left"
+                variant="text"
+              >
                 Infos
               </v-btn>
             </template>
@@ -1154,35 +1177,24 @@ interface HeatmapLayerItem {
               <div class="d-flex">
                 <a href="https://epfl.ch/" target="_blank">
                   <v-img
-                    contain
                     src="/logo/EPFL_Logo_184X53.svg"
                     height="50px"
                     width="100px"
                   />
                 </a>
                 <a href="https://www.epfl.ch/labs/alice/" target="_blank">
-                  <v-img
-                    contain
-                    src="/logo/alice.png"
-                    height="50px"
-                    width="100px"
-                  />
+                  <v-img src="/logo/alice.png" height="50px" width="100px" />
                 </a>
                 <a href="https://www.epfl.ch/labs/lasig/" target="_blank">
-                  <v-img
-                    contain
-                    src="/logo/lasig.png"
-                    height="50px"
-                    width="100px"
-                  />
+                  <v-img src="/logo/lasig.png" height="50px" width="100px" />
                 </a>
               </div>
             </template>
           </simple-dialog>
           <v-divider vertical />
           <simple-dialog class="flex-even">
-            <template #activator="{ on, attrs }">
-              <v-btn v-bind="attrs" class="flex-even" text v-on="on">
+            <template #activator="{ props: activatorProps }">
+              <v-btn v-bind="activatorProps" class="flex-even" variant="text">
                 Tutoriel
               </v-btn>
             </template>
@@ -1208,8 +1220,12 @@ interface HeatmapLayerItem {
           </simple-dialog>
           <v-divider vertical />
           <simple-dialog class="flex-even">
-            <template #activator="{ on, attrs }">
-              <v-btn v-bind="attrs" class="flex-even btn-right" text v-on="on">
+            <template #activator="{ props: activatorProps }">
+              <v-btn
+                v-bind="activatorProps"
+                class="flex-even btn-right"
+                variant="text"
+              >
                 A Propos
               </v-btn>
             </template>
@@ -1349,7 +1365,7 @@ interface HeatmapLayerItem {
           :items="mapItems"
           :min-zoom="minZoom"
           :max-zoom="maxZoom"
-          :zoom.sync="zoom"
+          :zoom="zoom"
         />
         <v-divider />
         <div v-if="!fullscreen" class="d-flex flex-row">
@@ -2052,15 +2068,16 @@ interface HeatmapLayerItem {
       <ul>
         <li>
           Le chapitre
-          <v-tooltip bottom max-width="512">
-            <template #activator="{ on, attrs }">
+          <v-tooltip location="bottom" max-width="512">
+            <template #activator="{ props: activatorProps }">
               <span
-                v-bind="attrs"
+                v-bind="activatorProps"
                 class="d-inline-flex font-weight-bold"
-                v-on="on"
               >
                 Cartographies affectives&nbsp;
-                <v-icon color="primary" small> mdi-information-outline </v-icon>
+                <v-icon color="primary" size="small">
+                  mdi-information-outline
+                </v-icon>
               </span>
             </template>
             <p class="text-justify">
@@ -2078,15 +2095,16 @@ interface HeatmapLayerItem {
         </li>
         <li>
           Le chapitre
-          <v-tooltip bottom max-width="512">
-            <template #activator="{ on, attrs }">
+          <v-tooltip location="bottom" max-width="512">
+            <template #activator="{ props: activatorProps }">
               <span
-                v-bind="attrs"
+                v-bind="activatorProps"
                 class="d-inline-flex font-weight-bold"
-                v-on="on"
               >
                 Atlas des paysages de mobilité&nbsp;
-                <v-icon color="primary" small> mdi-information-outline </v-icon>
+                <v-icon color="primary" size="small">
+                  mdi-information-outline
+                </v-icon>
               </span>
             </template>
             <p class="text-justify">
@@ -2104,15 +2122,16 @@ interface HeatmapLayerItem {
         </li>
         <li>
           Le chapitre
-          <v-tooltip bottom max-width="512">
-            <template #activator="{ on, attrs }">
+          <v-tooltip location="bottom" max-width="512">
+            <template #activator="{ props: activatorProps }">
               <span
-                v-bind="attrs"
+                v-bind="activatorProps"
                 class="d-inline-flex font-weight-bold"
-                v-on="on"
               >
                 Contexte et fonds de cartes&nbsp;
-                <v-icon color="primary" small> mdi-information-outline </v-icon>
+                <v-icon color="primary" size="small">
+                  mdi-information-outline
+                </v-icon>
               </span>
             </template>
             <p class="text-justify">
@@ -2154,7 +2173,7 @@ interface HeatmapLayerItem {
 
 <style lang="scss" scoped>
 .v-divider {
-  border-color: var(--v-primary-base) !important;
+  border-color: rgb(var(--v-theme-primary)) !important;
   z-index: 1;
 }
 

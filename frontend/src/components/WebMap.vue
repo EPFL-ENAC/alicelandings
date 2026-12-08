@@ -26,12 +26,12 @@ import { concat, from, Subscription } from "rxjs";
 import { first, map } from "rxjs/operators";
 import {
   computed,
-  defineExpose,
-  defineProps,
+  markRaw,
   onMounted,
   ref,
+  shallowRef,
+  triggerRef,
   watch,
-  withDefaults,
 } from "vue";
 
 const props = withDefaults(
@@ -62,11 +62,11 @@ defineExpose({ deleteLayer, getLayers, moveLayerToFront });
 
 let leafletMap: Map | undefined = undefined;
 
-const selectedCrs = ref<CRS>();
+const selectedCrs = shallowRef<CRS>();
 const loading = ref<boolean>(false);
 const layers = ref<MapLayer[]>([]);
-const demGeorasters = ref<GeoRaster[]>([]);
-const mousemoveSubscription = ref<Subscription>();
+const demGeorasters = shallowRef<GeoRaster[]>([]);
+const mousemoveSubscription = shallowRef<Subscription>();
 
 const crs = computed<CRS>(() => {
   return (
@@ -178,6 +178,7 @@ watch(
     dems.forEach((dem) => {
       parseGeoRaster(dem).then((georaster: GeoRaster) => {
         demGeorasters.value.push(georaster);
+        triggerRef(demGeorasters);
       });
     });
   },
@@ -216,7 +217,8 @@ watch(
           item.zIndex
         );
         leafletMap?.addLayer(layerGroup);
-        layers.value.push(mapLayer);
+        // markRaw: a reactive proxy around a Leaflet layer breaks Leaflet.
+        layers.value.push(markRaw(mapLayer));
         return Promise.all(
           item.children.map((itemLayer) =>
             itemLayer.getLayer().then((layer) => layerGroup.addLayer(layer))
@@ -295,13 +297,13 @@ function getLayers(): MapLayer[] {
 <style lang="scss">
 .leaflet-bar {
   border-radius: 0 !important;
-  border-color: var(--v-primary-base) !important;
+  border-color: rgb(var(--v-theme-primary)) !important;
 
   a {
-    border-color: var(--v-primary-base);
+    border-color: rgb(var(--v-theme-primary));
 
     &:hover {
-      border-color: var(--v-primary-base);
+      border-color: rgb(var(--v-theme-primary));
     }
   }
 }
@@ -320,7 +322,7 @@ function getLayers(): MapLayer[] {
 
 .leaflet-popup-content-wrapper {
   border-radius: 0;
-  border: 1px solid var(--v-primary-base);
+  border: 1px solid rgb(var(--v-theme-primary));
   box-shadow: none;
   padding: 0px;
 

@@ -1,22 +1,22 @@
-import Vue from "vue";
-import Vuetify from "vuetify/lib/framework";
+import { createVuetify } from "vuetify";
+import { md2 } from "vuetify/blueprints";
+import "vuetify/styles";
 
-Vue.use(Vuetify);
-
-export default new Vuetify({
+export default createVuetify({
+  blueprint: md2,
   theme: {
-    options: {
-      customProperties: true,
-    },
+    defaultTheme: "light",
     themes: {
       light: {
-        primary: "#000000",
-        secondary: "#424242",
-        accent: "#82B1FF",
-        error: "#FF5252",
-        info: "#2196F3",
-        success: "#4CAF50",
-        warning: "#FFC107",
+        colors: {
+          primary: "#000000",
+          secondary: "#424242",
+          accent: "#82B1FF",
+          error: "#FF5252",
+          info: "#2196F3",
+          success: "#4CAF50",
+          warning: "#FFC107",
+        },
       },
     },
   },

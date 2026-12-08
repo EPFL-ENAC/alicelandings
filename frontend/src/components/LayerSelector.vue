@@ -3,7 +3,7 @@ import type {
   SelectableItem,
   SelectableSingleItem,
 } from "@/utils/layerSelector";
-import { computed, defineEmits, defineProps, watch, withDefaults } from "vue";
+import { computed, watch } from "vue";
 
 interface CheckboxProps {
   label: string;
@@ -12,16 +12,16 @@ interface CheckboxProps {
 
 const props = withDefaults(
   defineProps<{
-    value?: string[];
+    modelValue?: string[];
     items?: SelectableItem[];
   }>(),
   {
-    value: () => [],
+    modelValue: () => [],
     items: () => [],
   }
 );
 const emit = defineEmits<{
-  (e: "input", value: string[]): void;
+  (e: "update:modelValue", value: string[]): void;
 }>();
 
 const singleItems = computed<SelectableSingleItem[]>(() =>
@@ -55,9 +55,11 @@ const selectedItems = computed<string[][]>({
   get: () =>
     singleItems.value
       .map((item) => item.ids)
-      .filter((values) => props.value.some((value) => values.includes(value))),
+      .filter((values) =>
+        props.modelValue.some((value) => values.includes(value))
+      ),
   set: (value) => {
-    emit("input", value.flat());
+    emit("update:modelValue", value.flat());
   },
 });
 
@@ -65,7 +67,7 @@ watch(
   singleItems,
   (value) => {
     emit(
-      "input",
+      "update:modelValue",
       value.filter((item) => item.selected).flatMap((item) => item.ids)
     );
   },
@@ -88,7 +90,7 @@ function selectAll(value: boolean, children: string[][]) {
     <v-card-title class="text-capitalize">Layers</v-card-title>
     <v-expansion-panels multiple variant="accordion">
       <v-expansion-panel v-for="(item, index) in items" :key="index">
-        <v-expansion-panel-header v-if="'children' in item">
+        <v-expansion-panel-title v-if="'children' in item">
           <v-checkbox
             color="primary"
             density="compact"
@@ -109,7 +111,7 @@ function selectAll(value: boolean, children: string[][]) {
             "
             @update:model-value="
               selectAll(
-                $event,
+                $event ?? false,
                 item.children.map((child) => child.value)
               )
             "
@@ -119,8 +121,8 @@ function selectAll(value: boolean, children: string[][]) {
               <span @click.stop="">{{ label }}</span>
             </template>
           </v-checkbox>
-        </v-expansion-panel-header>
-        <v-expansion-panel-header v-else collapse-icon="" expand-icon="">
+        </v-expansion-panel-title>
+        <v-expansion-panel-title v-else collapse-icon="" expand-icon="">
           <v-checkbox
             v-model="selectedItems"
             color="primary"
@@ -129,8 +131,8 @@ function selectAll(value: boolean, children: string[][]) {
             :label="item.label"
             :value="item.value"
           />
-        </v-expansion-panel-header>
-        <v-expansion-panel-content v-if="'children' in item">
+        </v-expansion-panel-title>
+        <v-expansion-panel-text v-if="'children' in item">
           <v-checkbox
             v-for="(child, childIndex) in item.children"
             :key="childIndex"
@@ -142,7 +144,7 @@ function selectAll(value: boolean, children: string[][]) {
             :value="child.value"
           >
           </v-checkbox>
-        </v-expansion-panel-content>
+        </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>
   </v-card>

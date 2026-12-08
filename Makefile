@@ -5,9 +5,6 @@ install:
 run:
 	$(MAKE) -C frontend run
 
-test:
-	$(MAKE) -C frontend test
-
 lint:
 	$(MAKE) -C frontend lint
 

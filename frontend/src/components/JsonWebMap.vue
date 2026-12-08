@@ -13,7 +13,7 @@ import {
 } from "@mdi/js";
 import axios from "axios";
 import { storeToRefs } from "pinia";
-import { computed, defineProps, ref, shallowRef, triggerRef, watch } from "vue";
+import { computed, ref, shallowRef, triggerRef, watch } from "vue";
 const props = defineProps<{
   styleUrl: string;
   parametersUrl: string;

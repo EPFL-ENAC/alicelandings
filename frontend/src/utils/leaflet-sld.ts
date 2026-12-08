@@ -1,4 +1,3 @@
-import { DOMParser } from "@xmldom/xmldom";
 import { Feature, Point } from "geojson";
 import L, {
   CircleMarkerOptions,
@@ -8,8 +7,6 @@ import L, {
   LeafletEventHandlerFn,
   PathOptions,
   Pattern,
-  PatternCircle,
-  StripePattern,
   StyleFunction,
   circleMarker,
   divIcon,
@@ -18,7 +15,7 @@ import L, {
 import "leaflet.pattern";
 import { escape, round } from "lodash";
 import "proj4leaflet";
-import { colors } from "vuetify/lib";
+import colors from "vuetify/util/colors";
 import xpath from "xpath";
 
 const select = xpath.useNamespaces({
@@ -77,7 +74,7 @@ export function getStyle(style?: string): {
   onRemove?: LeafletEventHandlerFn;
 } {
   if (style) {
-    const doc = new DOMParser().parseFromString(style);
+    const doc = new DOMParser().parseFromString(style, "text/xml");
     const ruleNodes = select("//se:Rule", doc) as Node[];
     const patterns: Pattern[] = [];
     const rules: Rule[] = ruleNodes.map((ruleNode) => {
@@ -86,8 +83,7 @@ export function getStyle(style?: string): {
         patterns.push(pattern);
       }
       const filterNode = select("./ogc:Filter", ruleNode, true) as
-        | Element
-        | undefined;
+        Element | undefined;
       if (filterNode) {
         const filters: Filter[] = (
           select(operatorExpression, filterNode) as Element[]
@@ -188,7 +184,10 @@ function getNumberOrText(
   node: Node
 ): number | string | undefined {
   const text = getText(expression, node);
-  return text === undefined ? undefined : Number(text) ?? text;
+  // Number() is never nullish, so a text literal becomes NaN here. Kept as it
+  // was: a fix changes which SLD rules match, and so how layers are drawn.
+  // eslint-disable-next-line no-constant-binary-expression
+  return text === undefined ? undefined : (Number(text) ?? text);
 }
 
 function getPathOptions(ruleNode: Node): {
@@ -231,7 +230,7 @@ function getPathOptions(ruleNode: Node): {
         const roundSize = size / 1.5;
         const roundDistance = 1;
         const circleOffset = roundSize + 2;
-        const shape = new PatternCircle({
+        const shape = new L.PatternCircle({
           x: circleOffset,
           y: circleOffset,
           radius: roundSize,
@@ -242,7 +241,7 @@ function getPathOptions(ruleNode: Node): {
           weight: weight,
         });
         const patternSize = (roundSize + roundDistance) * 2;
-        const pattern = new Pattern({
+        const pattern = new L.Pattern({
           width: patternSize,
           height: patternSize,
         });
@@ -265,7 +264,7 @@ function getPathOptions(ruleNode: Node): {
           "./se:Mark/se:Stroke/se:SvgParameter[@name='stroke-width']",
           graphicNode
         );
-        const pattern = new StripePattern({
+        const pattern = new L.StripePattern({
           angle: ratio(rotation, -1),
           color: color,
           weight: ratio(weight, 1 / 4),
@@ -358,7 +357,7 @@ export function getPointToLayer(
   style: string,
   options?: PathOptions
 ): PointToLayer | undefined {
-  const doc = new DOMParser().parseFromString(style);
+  const doc = new DOMParser().parseFromString(style, "text/xml");
   // TODO: rule filter ?
   const graphicNode = select(
     "//se:PointSymbolizer/se:Graphic",

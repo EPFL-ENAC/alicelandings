@@ -1,6 +1,7 @@
 import { HeatLayerOptions } from "@/plugins/leaflet-heat";
 import { RasterTileLayer, TileLayerProp } from "@/utils/leaflet";
 import { getPointToLayer, getStyle } from "@/utils/leaflet-sld";
+import { Color } from "@/utils/vuetify";
 import axios from "axios";
 import interpolate from "color-interpolate";
 import { Feature, FeatureCollection } from "geojson";
@@ -24,11 +25,10 @@ import L, {
 import "leaflet.browser.print/dist/leaflet.browser.print.min.js";
 import "leaflet.heat";
 import { escape, mapValues } from "lodash";
-import { lookup } from "mime-types";
 import "proj4leaflet";
 import { Proj4GeoJSONFeature } from "proj4leaflet";
 import { parseZip } from "shpjs";
-import colors, { Color } from "vuetify/lib/util/colors";
+import colors from "vuetify/util/colors";
 
 export interface MapGroupItem {
   id: string;
@@ -86,7 +86,7 @@ export abstract class MapItem {
     const styleText: string | undefined = await this.style();
     const { style, onAdd, onRemove } = getStyle(styleText);
     const getIconOptions = this.getIconOptions;
-    const geoJson = Proj.geoJson(json, {
+    const geoJson = L.Proj.geoJson(json, {
       onEachFeature: popup
         ? (feature, l) => {
             if (feature.properties) {
@@ -116,8 +116,8 @@ export abstract class MapItem {
               icon: icon(getIconOptions(feature)),
             })
         : styleText
-        ? getPointToLayer(styleText, this.option?.pathOptions)
-        : undefined,
+          ? getPointToLayer(styleText, this.option?.pathOptions)
+          : undefined,
     });
     if (onAdd) {
       return geoJson.on("add", onAdd);
@@ -186,7 +186,10 @@ export abstract class MapItem {
 }
 
 export class FileMapItem extends MapItem {
-  constructor(public file: File, option?: MapItemOption) {
+  constructor(
+    public file: File,
+    option?: MapItemOption
+  ) {
     super(option);
   }
 
@@ -214,13 +217,21 @@ export class FileMapItem extends MapItem {
 }
 
 export class UrlMapItem extends MapItem {
-  constructor(public url: string, option?: MapItemOption) {
+  constructor(
+    public url: string,
+    option?: MapItemOption
+  ) {
     super(option);
   }
 
   get mimeType(): string {
-    const type = lookup(this.url);
-    return type ? type : "";
+    // ponytail: only the types that getLayer handles.
+    const extension = this.url.split(".").pop()?.toLowerCase() ?? "";
+    return (
+      { tif: "image/tiff", tiff: "image/tiff", zip: "application/zip" }[
+        extension
+      ] ?? ""
+    );
   }
 
   get filename(): string {
@@ -265,7 +276,10 @@ export class TileMapItem extends UrlMapItem {
 }
 
 export class WmsMapItem extends UrlMapItem {
-  constructor(url: string, private options: WMSOptions) {
+  constructor(
+    url: string,
+    private options: WMSOptions
+  ) {
     super(url);
   }
 
