@@ -48,24 +48,28 @@ in the bundle. To remove webpack from `node_modules`, replace `georaster`.
 
 `georaster` stays at 1.5.6, because 1.6.0 fails to parse the rasters.
 
-### Easy to replace
+### Bundle
 
-- `axios`: three GET calls in `src/utils/webMap.ts` and one in
-  `src/views/PlhebiciteView.vue`. The browser `fetch` does the same.
-- `rxjs`: one chain in `src/components/WebMap.vue` that reads the altitude under
-  the pointer. A loop with `await` does the same.
-- `xpath`: 12 `select` calls in `src/utils/leaflet-sld.ts`. The browser
-  `document.evaluate` does the same.
-- `@mdi/font`: it ships every icon as a font. `@mdi/js` with the Vuetify
-  `mdi-svg` icon set ships only the icons that the app uses.
+The raster libraries load with a dynamic `import()` at first use:
+
+- `geoblaze` (1421 kB) and `georaster` (401 kB) load after the map draws. They
+  give the altitude under the pointer.
+- `georaster-layer-for-leaflet` (357 kB) loads only for a GeoTIFF layer and on
+  `/playground`.
+
+The chunk that all map pages share has 475 kB. Do not add a static `import` of
+these three packages, because one static import puts them back in that chunk.
+A type import (`import type`) is safe.
+
+Icons are SVG paths from `@mdi/js`. Import each icon by name, for example
+`import { mdiClose } from "@mdi/js"`, and bind it with `:icon="mdiClose"`. An
+`"mdi-close"` string draws an empty icon and gives no error.
 
 ### Larger work
 
-- `src/views/PlhebiciteView.vue` has 2200 lines. The first 550 lines are data
-  (`categories`, legends). Move the data to a module or a JSON file.
-- The largest chunk is 2.8 MB. Most of it is `geoblaze` and `georaster`, which
-  only the altitude display and the raster layers use. A dynamic `import()`
-  keeps them out of the first load.
+- `src/views/plhebiciteData.ts` holds the layers and legends of the Plhebicite
+  view. The template of `src/views/PlhebiciteView.vue` still has 1100 lines of
+  legend markup that can move to components.
 - `leaflet.browser.print`, `leaflet.heat` and `leaflet.pattern` need the global
   `L`. That is why `vite.config.ts` points `leaflet` to its UMD file.
 
@@ -74,6 +78,8 @@ in the bundle. To remove webpack from `node_modules`, replace `georaster`.
 - The default Leaflet marker image returns 404 on `/playground`.
 - `Number(text) ?? text` in `src/utils/leaflet-sld.ts` never falls back to the
   text.
+- A GeoTIFF without a projection code, such as the altitude model of this
+  project, does not draw on `/playground`.
 
 ### Not used by the deployment
 
