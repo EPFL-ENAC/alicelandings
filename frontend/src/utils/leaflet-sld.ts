@@ -1,22 +1,22 @@
 import { DOMParser } from "@xmldom/xmldom";
 import { Feature, Point } from "geojson";
 import L, {
-  circleMarker,
   CircleMarkerOptions,
-  divIcon,
   LatLng,
   Layer,
   LeafletEvent,
   LeafletEventHandlerFn,
-  marker,
   PathOptions,
   Pattern,
   PatternCircle,
   StripePattern,
   StyleFunction,
+  circleMarker,
+  divIcon,
+  marker,
 } from "leaflet";
 import "leaflet.pattern";
-import { round } from "lodash";
+import { escape, round } from "lodash";
 import "proj4leaflet";
 import { colors } from "vuetify/lib";
 import xpath from "xpath";
@@ -410,11 +410,14 @@ export function getPointToLayer(
             icon: divIcon({
               iconSize: [0, 0],
             }),
-          }).bindTooltip(`<div style='${styleText}'>${text}</div>`, {
-            className: "text-point-tooltip",
-            direction: "center",
-            permanent: true,
-          });
+          }).bindTooltip(
+            `<div style='${escape(styleText)}'>${escape(text)}</div>`,
+            {
+              className: "text-point-tooltip",
+              direction: "center",
+              permanent: true,
+            }
+          );
         } else {
           return marker(latlng);
         }

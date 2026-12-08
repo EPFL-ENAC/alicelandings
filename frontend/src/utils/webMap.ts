@@ -10,19 +10,20 @@ import L, {
   CRS,
   GeoJSON,
   GridLayer,
-  icon,
   IconOptions,
   LayerGroup,
-  marker,
   PathOptions,
   Proj,
-  tileLayer,
   TileLayer,
   TileLayerOptions,
   WMSOptions,
+  icon,
+  marker,
+  tileLayer,
 } from "leaflet";
 import "leaflet.browser.print/dist/leaflet.browser.print.min.js";
 import "leaflet.heat";
+import { escape, mapValues } from "lodash";
 import { lookup } from "mime-types";
 import "proj4leaflet";
 import { Proj4GeoJSONFeature } from "proj4leaflet";
@@ -89,10 +90,15 @@ export abstract class MapItem {
       onEachFeature: popup
         ? (feature, l) => {
             if (feature.properties) {
+              // Feature properties come from data files: escape them, so that
+              // only the markup written by a popup function reaches the DOM.
+              const properties = mapValues(feature.properties, (value) =>
+                escape(value)
+              );
               const property: string | undefined =
                 typeof popup === "string"
-                  ? feature.properties[popup]
-                  : popup(feature.properties);
+                  ? properties[popup]
+                  : popup(properties);
               if (property) {
                 l.bindPopup(property.replaceAll("\n", "<br>"), {
                   autoPan: false,

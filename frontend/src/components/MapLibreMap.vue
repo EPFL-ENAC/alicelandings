@@ -11,6 +11,7 @@ import {
   type LngLatLike,
   type StyleSpecification,
 } from "maplibre-gl";
+import { escape } from "lodash";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
   defineExpose,
@@ -109,7 +110,10 @@ watch(
             .setLngLat(e.lngLat)
             .setHTML(
               Object.entries(e.features?.at(0)?.properties ?? {})
-                .map(([key, value]) => `<strong>${key}:</strong> ${value}`)
+                .map(
+                  ([key, value]) =>
+                    `<strong>${escape(key)}:</strong> ${escape(value)}`
+                )
                 .join("<br>")
             )
             .addTo(map);
