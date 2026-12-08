@@ -80,8 +80,3 @@ Icons are SVG paths from `@mdi/js`. Import each icon by name, for example
   text.
 - A GeoTIFF without a projection code, such as the altitude model of this
   project, does not draw on `/playground`.
-
-### Not used by the deployment
-
-- `Dockerfile-apache` and `httpd.conf`. The deployment uses `Dockerfile` and
-  `nginx.conf`.
