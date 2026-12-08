@@ -1,5 +1,9 @@
 #!/bin/sh
 
+# Stop at the first command that fails, so that a failed conversion does not
+# leave incomplete data that looks complete.
+set -eu
+
 RAW_ROOT="/opt/raw"
 OUT_ROOT="/opt/out"
 PROCESSES=$(grep -c '^processor' /proc/cpuinfo)
@@ -36,6 +40,6 @@ find "$RAW_ROOT" -name "*.pgw" |
         echo "execution time was $((end_time - start_time)) s."
     done
 
-if [ -n "${OWNER}" ]; then
+if [ -n "${OWNER:-}" ]; then
     chown -R "${OWNER}" "${OUT_ROOT}"
 fi
