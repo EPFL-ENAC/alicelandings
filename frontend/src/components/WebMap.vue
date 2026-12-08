@@ -236,7 +236,11 @@ watch(
         layers.value.push(markRaw(mapLayer));
         return Promise.all(
           item.children.map((itemLayer) =>
-            itemLayer.getLayer().then((layer) => layerGroup.addLayer(layer))
+            itemLayer
+              .getLayer()
+              .then((layer) => layerGroup.addLayer(layer))
+              // One layer that fails to load must not stop the other layers.
+              .catch((error) => console.error(item.id, error))
           )
         ).then(() => mapLayer);
       });
