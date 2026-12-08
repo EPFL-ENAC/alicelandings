@@ -1,30 +1,50 @@
-import { DOMParser } from "@xmldom/xmldom";
 import { Feature, Point } from "geojson";
 import L, {
-  circleMarker,
   CircleMarkerOptions,
-  divIcon,
   LatLng,
   Layer,
   LeafletEvent,
   LeafletEventHandlerFn,
-  marker,
   PathOptions,
   Pattern,
-  PatternCircle,
-  StripePattern,
   StyleFunction,
+  circleMarker,
+  divIcon,
+  marker,
 } from "leaflet";
 import "leaflet.pattern";
-import { round } from "lodash";
+import { escape, round } from "lodash";
 import "proj4leaflet";
-import { colors } from "vuetify/lib";
-import xpath from "xpath";
+import colors from "vuetify/util/colors";
 
-const select = xpath.useNamespaces({
+const namespaces: Record<string, string> = {
   ogc: "http://www.opengis.net/ogc",
   se: "http://www.opengis.net/se",
-});
+};
+
+/** Runs an XPath expression: every match, or only the first if `single`. */
+function select(
+  expression: string,
+  node: Node,
+  single = false
+): Node | Node[] | undefined {
+  const result = (node.ownerDocument ?? (node as Document)).evaluate(
+    expression,
+    node,
+    (prefix) => namespaces[prefix ?? ""] ?? null,
+    single
+      ? XPathResult.FIRST_ORDERED_NODE_TYPE
+      : XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,
+    null
+  );
+  if (single) {
+    return result.singleNodeValue ?? undefined;
+  }
+  return Array.from(
+    { length: result.snapshotLength },
+    (_, index) => result.snapshotItem(index) as Node
+  );
+}
 // https://github.com/orfon/Leaflet.SLD/blob/master/leaflet.sld.js
 const attributeNameMapping = new Map<string, keyof PathOptions>([
   ["fill", "fillColor"],
@@ -77,7 +97,7 @@ export function getStyle(style?: string): {
   onRemove?: LeafletEventHandlerFn;
 } {
   if (style) {
-    const doc = new DOMParser().parseFromString(style);
+    const doc = new DOMParser().parseFromString(style, "text/xml");
     const ruleNodes = select("//se:Rule", doc) as Node[];
     const patterns: Pattern[] = [];
     const rules: Rule[] = ruleNodes.map((ruleNode) => {
@@ -86,8 +106,7 @@ export function getStyle(style?: string): {
         patterns.push(pattern);
       }
       const filterNode = select("./ogc:Filter", ruleNode, true) as
-        | Element
-        | undefined;
+        Element | undefined;
       if (filterNode) {
         const filters: Filter[] = (
           select(operatorExpression, filterNode) as Element[]
@@ -188,7 +207,10 @@ function getNumberOrText(
   node: Node
 ): number | string | undefined {
   const text = getText(expression, node);
-  return text === undefined ? undefined : Number(text) ?? text;
+  // Number() is never nullish, so a text literal becomes NaN here. Kept as it
+  // was: a fix changes which SLD rules match, and so how layers are drawn.
+  // eslint-disable-next-line no-constant-binary-expression
+  return text === undefined ? undefined : (Number(text) ?? text);
 }
 
 function getPathOptions(ruleNode: Node): {
@@ -231,7 +253,7 @@ function getPathOptions(ruleNode: Node): {
         const roundSize = size / 1.5;
         const roundDistance = 1;
         const circleOffset = roundSize + 2;
-        const shape = new PatternCircle({
+        const shape = new L.PatternCircle({
           x: circleOffset,
           y: circleOffset,
           radius: roundSize,
@@ -242,7 +264,7 @@ function getPathOptions(ruleNode: Node): {
           weight: weight,
         });
         const patternSize = (roundSize + roundDistance) * 2;
-        const pattern = new Pattern({
+        const pattern = new L.Pattern({
           width: patternSize,
           height: patternSize,
         });
@@ -265,7 +287,7 @@ function getPathOptions(ruleNode: Node): {
           "./se:Mark/se:Stroke/se:SvgParameter[@name='stroke-width']",
           graphicNode
         );
-        const pattern = new StripePattern({
+        const pattern = new L.StripePattern({
           angle: ratio(rotation, -1),
           color: color,
           weight: ratio(weight, 1 / 4),
@@ -358,7 +380,7 @@ export function getPointToLayer(
   style: string,
   options?: PathOptions
 ): PointToLayer | undefined {
-  const doc = new DOMParser().parseFromString(style);
+  const doc = new DOMParser().parseFromString(style, "text/xml");
   // TODO: rule filter ?
   const graphicNode = select(
     "//se:PointSymbolizer/se:Graphic",
@@ -410,11 +432,14 @@ export function getPointToLayer(
             icon: divIcon({
               iconSize: [0, 0],
             }),
-          }).bindTooltip(`<div style='${styleText}'>${text}</div>`, {
-            className: "text-point-tooltip",
-            direction: "center",
-            permanent: true,
-          });
+          }).bindTooltip(
+            `<div style='${escape(styleText)}'>${escape(text)}</div>`,
+            {
+              className: "text-point-tooltip",
+              direction: "center",
+              permanent: true,
+            }
+          );
         } else {
           return marker(latlng);
         }

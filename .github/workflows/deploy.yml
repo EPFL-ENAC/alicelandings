@@ -12,10 +12,14 @@ name: deploy
 
 jobs:
   deploy:
-    uses: EPFL-ENAC/epfl-enac-build-push-deploy-action/.github/workflows/deploy.yml@v4.2.0
+    permissions:
+      contents: read
+      packages: write
+    uses: EPFL-ENAC/epfl-enac-build-push-deploy-action/.github/workflows/deploy.yml@3739f2a12ba55f4546dd261e68d9d8d435bdfe6f # v4.2.0
     secrets:
       token: ${{ secrets.CD_TOKEN }}
     with:
+      # A HIGH or CRITICAL Trivy finding in the image stops the deploy.
       skip_vulnerability_scan: false
       org: epfl-alice
       repo: alicelandings

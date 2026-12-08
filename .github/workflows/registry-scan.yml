@@ -16,6 +16,6 @@ permissions:
 
 jobs:
   scan:
-    uses: EPFL-ENAC/epfl-enac-build-push-deploy-action/.github/workflows/registry-scan.yml@v4.2.0
+    uses: EPFL-ENAC/epfl-enac-build-push-deploy-action/.github/workflows/registry-scan.yml@3739f2a12ba55f4546dd261e68d9d8d435bdfe6f # v4.2.0
     with:
       images: '["epfl-enac/epfl-alice/alicelandings/frontend"]'

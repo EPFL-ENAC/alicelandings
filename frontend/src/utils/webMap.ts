@@ -1,33 +1,32 @@
 import { HeatLayerOptions } from "@/plugins/leaflet-heat";
 import { RasterTileLayer, TileLayerProp } from "@/utils/leaflet";
 import { getPointToLayer, getStyle } from "@/utils/leaflet-sld";
-import axios from "axios";
+import { Color } from "@/utils/vuetify";
 import interpolate from "color-interpolate";
 import { Feature, FeatureCollection } from "geojson";
-import parseGeoRaster from "georaster";
-import GeoRasterLayer, { GeoRaster } from "georaster-layer-for-leaflet";
+import type { GeoRaster } from "georaster-layer-for-leaflet";
 import L, {
   CRS,
   GeoJSON,
   GridLayer,
-  icon,
   IconOptions,
   LayerGroup,
-  marker,
   PathOptions,
   Proj,
-  tileLayer,
   TileLayer,
   TileLayerOptions,
   WMSOptions,
+  icon,
+  marker,
+  tileLayer,
 } from "leaflet";
 import "leaflet.browser.print/dist/leaflet.browser.print.min.js";
 import "leaflet.heat";
-import { lookup } from "mime-types";
+import { escape, mapValues } from "lodash";
 import "proj4leaflet";
 import { Proj4GeoJSONFeature } from "proj4leaflet";
 import { parseZip } from "shpjs";
-import colors, { Color } from "vuetify/lib/util/colors";
+import colors from "vuetify/util/colors";
 
 export interface MapGroupItem {
   id: string;
@@ -64,9 +63,7 @@ export abstract class MapItem {
   async style(): Promise<string | undefined> {
     if (this.option?.styleUrl) {
       try {
-        return await (
-          await axios.get(this.option?.styleUrl, { responseType: "text" })
-        ).data;
+        return await (await fetchOk(this.option.styleUrl)).text();
       } catch (e) {
         console.debug(e);
       }
@@ -85,14 +82,19 @@ export abstract class MapItem {
     const styleText: string | undefined = await this.style();
     const { style, onAdd, onRemove } = getStyle(styleText);
     const getIconOptions = this.getIconOptions;
-    const geoJson = Proj.geoJson(json, {
+    const geoJson = L.Proj.geoJson(json, {
       onEachFeature: popup
         ? (feature, l) => {
             if (feature.properties) {
+              // Feature properties come from data files: escape them, so that
+              // only the markup written by a popup function reaches the DOM.
+              const properties = mapValues(feature.properties, (value) =>
+                escape(value)
+              );
               const property: string | undefined =
                 typeof popup === "string"
-                  ? feature.properties[popup]
-                  : popup(feature.properties);
+                  ? properties[popup]
+                  : popup(properties);
               if (property) {
                 l.bindPopup(property.replaceAll("\n", "<br>"), {
                   autoPan: false,
@@ -110,8 +112,8 @@ export abstract class MapItem {
               icon: icon(getIconOptions(feature)),
             })
         : styleText
-        ? getPointToLayer(styleText, this.option?.pathOptions)
-        : undefined,
+          ? getPointToLayer(styleText, this.option?.pathOptions)
+          : undefined,
     });
     if (onAdd) {
       return geoJson.on("add", onAdd);
@@ -126,37 +128,39 @@ export abstract class MapItem {
     const color: Color | undefined = this.color;
     switch (this.mimeType) {
       case "image/tiff":
-        return this.geoRaster().then((georaster: ExtendedGeoRaster) => {
-          if (color && georaster.mins[0] === 0) {
-            georaster.noDataValue = 0;
-          }
-          const colorScale: ColorScale | undefined = color
-            ? {
-                colorMin: color.lighten5,
-                colorMax: color.darken4,
-                valueMin: georaster.mins[0],
-                valueMax: georaster.maxs[0],
-              }
-            : undefined;
-          return new GeoRasterLayer({
-            georaster: georaster,
-            pixelValuesToColorFn: colorScale
-              ? (values) => {
-                  if (values[0] === georaster.noDataValue) {
-                    return colors.shades.transparent;
-                  }
-                  const palette = interpolate([
-                    colorScale.colorMin,
-                    colorScale.colorMax,
-                  ]);
-                  const value =
-                    (values[0] - georaster.mins[0]) / georaster.ranges[0];
-                  return palette(value);
+        return Promise.all([this.geoRaster(), loadGeoRasterLayer()]).then(
+          ([georaster, GeoRasterLayer]) => {
+            if (color && georaster.mins[0] === 0) {
+              georaster.noDataValue = 0;
+            }
+            const colorScale: ColorScale | undefined = color
+              ? {
+                  colorMin: color.lighten5,
+                  colorMax: color.darken4,
+                  valueMin: georaster.mins[0],
+                  valueMax: georaster.maxs[0],
                 }
-              : undefined,
-            resolution: 128,
-          });
-        });
+              : undefined;
+            return new GeoRasterLayer({
+              georaster: georaster,
+              pixelValuesToColorFn: colorScale
+                ? (values) => {
+                    if (values[0] === georaster.noDataValue) {
+                      return colors.shades.transparent;
+                    }
+                    const palette = interpolate([
+                      colorScale.colorMin,
+                      colorScale.colorMax,
+                    ]);
+                    const value =
+                      (values[0] - georaster.mins[0]) / georaster.ranges[0];
+                    return palette(value);
+                  }
+                : undefined,
+              resolution: 128,
+            });
+          }
+        );
       case "application/zip":
       case "application/x-zip-compressed":
         return this.arrayBuffer()
@@ -180,7 +184,10 @@ export abstract class MapItem {
 }
 
 export class FileMapItem extends MapItem {
-  constructor(public file: File, option?: MapItemOption) {
+  constructor(
+    public file: File,
+    option?: MapItemOption
+  ) {
     super(option);
   }
 
@@ -208,13 +215,21 @@ export class FileMapItem extends MapItem {
 }
 
 export class UrlMapItem extends MapItem {
-  constructor(public url: string, option?: MapItemOption) {
+  constructor(
+    public url: string,
+    option?: MapItemOption
+  ) {
     super(option);
   }
 
   get mimeType(): string {
-    const type = lookup(this.url);
-    return type ? type : "";
+    // ponytail: only the types that getLayer handles.
+    const extension = this.url.split(".").pop()?.toLowerCase() ?? "";
+    return (
+      { tif: "image/tiff", tiff: "image/tiff", zip: "application/zip" }[
+        extension
+      ] ?? ""
+    );
   }
 
   get filename(): string {
@@ -222,10 +237,7 @@ export class UrlMapItem extends MapItem {
   }
 
   async arrayBuffer(): Promise<ArrayBuffer> {
-    const response = await axios.get(this.url, {
-      responseType: "arraybuffer",
-    });
-    return response.data;
+    return (await fetchOk(this.url)).arrayBuffer();
   }
 
   geoRaster(): Promise<ExtendedGeoRaster> {
@@ -233,10 +245,7 @@ export class UrlMapItem extends MapItem {
   }
 
   async json<T>(): Promise<T> {
-    const response = await axios.get(this.url, {
-      responseType: "json",
-    });
-    return response.data;
+    return (await fetchOk(this.url)).json();
   }
 }
 
@@ -259,7 +268,10 @@ export class TileMapItem extends UrlMapItem {
 }
 
 export class WmsMapItem extends UrlMapItem {
-  constructor(url: string, private options: WMSOptions) {
+  constructor(
+    url: string,
+    private options: WMSOptions
+  ) {
     super(url);
   }
 
@@ -330,4 +342,25 @@ interface ExtendedGeoRaster extends GeoRaster {
   mins: number[];
   maxs: number[];
   ranges: number[];
+}
+
+// fetch resolves on HTTP errors such as 404, so this throws for them.
+export async function fetchOk(url: string): Promise<Response> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`${response.status} ${url}`);
+  }
+  return response;
+}
+
+// The raster libraries are large, so the browser loads them at first use and
+// not with the page.
+export async function parseGeoRaster(
+  input: string | ArrayBuffer
+): Promise<ExtendedGeoRaster> {
+  return (await import("georaster")).default(input);
+}
+
+export async function loadGeoRasterLayer() {
+  return (await import("georaster-layer-for-leaflet")).default;
 }

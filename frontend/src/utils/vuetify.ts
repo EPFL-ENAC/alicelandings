@@ -1,12 +1,12 @@
 import { sample } from "lodash";
-import colors, { Color } from "vuetify/lib/util/colors";
+import colors from "vuetify/util/colors";
+
+export type Color = typeof colors.red;
 
 // https://vuetifyjs.com/en/api/v-select/#props-items
 export interface SelectItemObject<
-  // eslint-disable-next-line @typescript-eslint/ban-types
   T = string | number | object,
-  // eslint-disable-next-line @typescript-eslint/ban-types
-  V = string | number | object
+  V = string | number | object,
 > {
   text: T;
   value: V;

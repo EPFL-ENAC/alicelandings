@@ -47,25 +47,45 @@ html {
   box-shadow: none !important;
 }
 
-.v-treeview-node__label {
-  height: 1.2rem;
+.v-btn {
+  color: rgb(var(--v-theme-primary)) !important;
 }
 
-.theme--light.v-btn {
-  color: var(--v-primary-base) !important;
-}
+.v-card {
+  color: rgb(var(--v-theme-primary)) !important;
 
-.theme--light.v-card {
-  color: var(--v-primary-base) !important;
-
-  & > .v-card__text {
-    color: var(--v-primary-base) !important;
+  & > .v-card-text {
+    color: rgb(var(--v-theme-primary)) !important;
+    font-size: 0.875rem;
+    line-height: 1.375rem;
+    letter-spacing: 0.0071428571em;
+    padding: 0 24px 20px;
   }
+}
+
+// Vuetify 2 reset these, and the page layout depends on it.
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding-left: 24px;
+}
+
+p {
+  margin-top: 0;
+  margin-bottom: 16px;
 }
 
 /* https://www.digitalocean.com/community/tutorials/css-scrollbars */
 
-$scrollbar-color: var(--v-secondary-base);
+$scrollbar-color: rgb(var(--v-theme-secondary));
 $scrollbar-background-color: white;
 /* Works on Firefox */
 * {
@@ -81,4 +101,75 @@ $scrollbar-background-color: white;
 }
 *::-webkit-scrollbar-thumb {
   background-color: $scrollbar-color;
+}
+
+// Keep the look of the Vuetify 2 version.
+.v-divider {
+  opacity: 1;
+}
+
+.text-subtitle-1 {
+  font-size: 1.1rem !important;
+  line-height: 1.75rem !important;
+  letter-spacing: 0.009375em !important;
+}
+
+.v-btn {
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.0892857143em;
+  text-transform: uppercase;
+}
+
+.v-list-group__header .v-list-item-title {
+  font-size: 0.8125rem;
+  line-height: 1.1rem;
+  letter-spacing: normal;
+}
+
+.v-treeview {
+  --list-indent-size: 20px;
+  padding: 0;
+
+  .v-list-item {
+    min-height: 24px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    // 16px is the indent that the enclosing list group adds.
+    padding-left: calc(var(--indent-padding, 16px) - 8px) !important;
+  }
+
+  .v-list-item-title {
+    font-size: 1rem;
+    line-height: 1.2rem;
+    letter-spacing: normal;
+  }
+
+  .v-list-item__prepend {
+    .v-list-item-action {
+      margin: 0;
+    }
+
+    .v-btn,
+    .v-selection-control,
+    .v-selection-control__wrapper,
+    .v-selection-control__input {
+      width: 24px;
+      height: 24px;
+      min-height: 24px;
+    }
+
+    .v-icon {
+      opacity: 1;
+    }
+
+    .v-btn .v-icon,
+    .v-selection-control:not(.v-selection-control--dirty) .v-icon {
+      color: rgba(0, 0, 0, 0.54);
+    }
+
+    .v-list-item__spacer {
+      width: 8px;
+    }
+  }
 }

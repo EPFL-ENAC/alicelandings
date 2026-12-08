@@ -3,6 +3,7 @@ import WebMap from "@/components/WebMap.vue";
 import { tileLayerProps } from "@/utils/leaflet";
 import { randomColor } from "@/utils/vuetify";
 import { BaseLayer, FileMapItem, MapGroupItem, MapLayer } from "@/utils/webMap";
+import { mdiDelete, mdiFlipToFront } from "@mdi/js";
 import { computed, ref } from "vue";
 
 const center: [number, number] = [46.2107, 6.0946];
@@ -68,42 +69,44 @@ function deleteLayer(id: string): void {
         label="Add layer"
         multiple
         show-size
-        @change="addLayers"
+        @update:model-value="addLayers"
       />
       <v-list>
         <v-list-item
           v-for="(item, index) in layers"
           :key="index"
-          :input-value="layerActives[index]"
+          :active="layerActives[index]"
         >
-          <v-list-item-action>
-            <v-checkbox v-model="layerActives[index]" />
-          </v-list-item-action>
-          <v-list-item-content>
-            <v-list-item-title>
-              {{ item.name }}
-            </v-list-item-title>
-            <v-list-item-subtitle
-              v-if="item.colorScale"
-              class="d-flex justify-space-between"
-              :style="{
-                backgroundImage: `linear-gradient(to right, ${item.colorScale.colorMin}, ${item.colorScale.colorMax})`,
-              }"
-            >
-              <span>{{ item.colorScale.valueMin }}</span>
-              <span>{{ item.colorScale.valueMax }}</span>
-            </v-list-item-subtitle>
-          </v-list-item-content>
-          <v-list-item-action>
-            <v-btn icon @click="moveLayerToFront(item.id)">
-              <v-icon>mdi-flip-to-front</v-icon>
-            </v-btn>
-          </v-list-item-action>
-          <v-list-item-action>
-            <v-btn icon @click="deleteLayer(item.id)">
-              <v-icon>mdi-delete</v-icon>
-            </v-btn>
-          </v-list-item-action>
+          <template #prepend>
+            <v-list-item-action>
+              <v-checkbox v-model="layerActives[index]" hide-details />
+            </v-list-item-action>
+          </template>
+          <v-list-item-title>
+            {{ item.name }}
+          </v-list-item-title>
+          <v-list-item-subtitle
+            v-if="item.colorScale"
+            class="d-flex justify-space-between"
+            :style="{
+              backgroundImage: `linear-gradient(to right, ${item.colorScale.colorMin}, ${item.colorScale.colorMax})`,
+            }"
+          >
+            <span>{{ item.colorScale.valueMin }}</span>
+            <span>{{ item.colorScale.valueMax }}</span>
+          </v-list-item-subtitle>
+          <template #append>
+            <v-btn
+              :icon="mdiFlipToFront"
+              variant="text"
+              @click="moveLayerToFront(item.id)"
+            />
+            <v-btn
+              :icon="mdiDelete"
+              variant="text"
+              @click="deleteLayer(item.id)"
+            />
+          </template>
         </v-list-item>
       </v-list>
     </v-col>

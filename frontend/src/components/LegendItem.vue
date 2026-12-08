@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { defineProps, withDefaults } from "vue";
-
 const props = withDefaults(
   defineProps<{
     imageSrc: string;
@@ -19,7 +17,6 @@ const props = withDefaults(
     <v-img
       class="flex-grow-0 my-1 mr-1"
       :src="props.imageSrc"
-      contain
       :width="props.size"
       :height="props.size"
     />

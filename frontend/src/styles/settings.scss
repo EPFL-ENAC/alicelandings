@@ -1,0 +1,11 @@
+// https://vuetifyjs.com/en/features/sass-variables/
+@use "vuetify/settings" with (
+  $body-font-family: (
+    "Akzidenz-Grotesk Pro",
+    "Roboto",
+    "Arial",
+  ),
+  $line-height-root: 1.1,
+  $tooltip-background-color: #9e9e9e,
+  $tooltip-text-color: white
+);

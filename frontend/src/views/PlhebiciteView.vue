@@ -6,762 +6,53 @@ import SimpleDialog from "@/components/SimpleDialog.vue";
 import VimeoPlayer from "@/components/VimeoPlayer.vue";
 import WebMap from "@/components/WebMap.vue";
 import { Metadata } from "@/models/qgis";
-import { HeatLayerOptions } from "@/plugins/leaflet-heat";
 import { useAppStore } from "@/stores/app";
-import { EPSG_2056, swisstopoCrs, tileLayerProps } from "@/utils/leaflet";
-import { getBooleanFromString } from "@/utils/utils";
 import { TreeviewItem } from "@/utils/vuetify";
 import {
-  BaseLayer,
+  fetchOk,
   HeatmapMapItem,
   MapGroupItem,
   MapItem,
   TileMapItem,
   UrlMapItem,
 } from "@/utils/webMap";
-import axios from "axios";
-import { Feature } from "geojson";
 import {
-  Bounds,
-  IconOptions,
-  PathOptions,
-  point,
-  Proj,
-  TileLayerOptions,
-} from "leaflet";
+  baseLayers,
+  categories,
+  CategoryId,
+  center,
+  dems,
+  getDataUrl,
+  lasiglegendItems,
+  Layer,
+  LayerItem,
+  maxZoom,
+  minZoom,
+} from "@/views/plhebiciteData";
+import {
+  mdiFullscreen,
+  mdiFullscreenExit,
+  mdiInformationOutline,
+  mdiMenu,
+  mdiSquare,
+  mdiSquareOutline,
+} from "@mdi/js";
 import { chain, random } from "lodash";
-import { onMounted, ref, watch } from "vue";
+import "proj4leaflet";
+import { onMounted, ref, shallowRef, watch } from "vue";
 
 const appStore = useAppStore();
-const baseLayers: BaseLayer[] = [
-  {
-    name: "None swisstopoCrs",
-    url: "",
-    visible: true,
-    options: {
-      maxZoom: 27,
-    },
-    crs: swisstopoCrs,
-  },
-];
-const center: [number, number] = [46.2107, 6.0946];
-const minZoom = 20;
-const maxZoom = 26;
-const dems: string[] = [
-  "general/dem_altitude/swisssurface3d-raster_2019_merged.tif",
-].map((filename) => getDataUrl(filename));
-const categories: Category[] = [
-  {
-    id: "mapping",
-    name: "Cartographie affective de Vernier",
-    description:
-      "Ces cartographies affectives représentent l'espace urbain vécu dans Vernier à travers quinze entretiens réalisés avec des habitant.e.s nous guidant à travers la commune.",
-    active: true,
-    layers: [
-      {
-        name: "01 La forêt tropicale",
-        children: getInterviewChildren("01"),
-      },
-      {
-        name: "02 L'envers des citernes",
-        children: getInterviewChildren("02"),
-      },
-      {
-        name: "03 Une barrière bleue",
-        children: getInterviewChildren("03"),
-      },
-      {
-        name: "04 Passages secrets",
-        children: getInterviewChildren("04"),
-      },
-      {
-        name: "05 Archipels et deltas",
-        children: getInterviewChildren("05"),
-      },
-      {
-        name: "06 Territoires DOM-TOM",
-        children: getInterviewChildren("06"),
-      },
-      {
-        name: "07 Jeux de pistes",
-        children: getInterviewChildren("07"),
-      },
-      {
-        name: "08 Au plateau des pins",
-        children: getInterviewChildren("08"),
-      },
-      {
-        name: "09 Sous les pavés, la Cité",
-        children: getInterviewChildren("09", false),
-      },
-      {
-        name: "10 Le nom des rues",
-        children: getInterviewChildren("10"),
-      },
-      {
-        name: "11 Une histoire de cailloux",
-        children: getInterviewChildren("11"),
-      },
-      {
-        name: "12 L'invention d'une ritournelle",
-        children: getInterviewChildren("12", false),
-      },
-      {
-        name: "13 La campagne Naville",
-        children: getInterviewChildren("13"),
-      },
-      {
-        name: "14 Le coin de terre",
-        children: getInterviewChildren("14"),
-      },
-      {
-        name: "15 Là où l'on revient",
-        children: getInterviewChildren("15"),
-      },
-    ],
-  },
-  {
-    id: "atlas",
-    name: "Atlas des paysages de mobilité",
-    description:
-      "Cet Atlas, organisé selon dix grands thèmes et presque cinquante sous-thèmes, recueille une série de voix (citations) sur la relation entre mobilité et environnement. Ces cartes sont constituées autant de témoignages de citoyen.ne.s, que de sources historiques et d’analyses géographiques. ",
-    active: false,
-    layers: [
-      {
-        name: "Attachement au lieu et étendue spatiale",
-        children: getAtlasChildren("01", "attachment", [
-          {
-            name: "Attachement",
-            id: "attachment",
-          },
-          {
-            name: "Lieux familiers (et affectionnés)",
-            id: "familiar",
-          },
-          {
-            name: "Spatialités étendues",
-            id: "extended_spatialities",
-          },
-          {
-            name: "Toponymes",
-            id: "toponymes",
-          },
-          {
-            name: "Voisinage",
-            id: "voisinage",
-          },
-        ]),
-      },
-      {
-        name: "Identité de la commune",
-        children: getAtlasChildren("02", "identity", [
-          {
-            name: "Identité générale de la commune",
-            id: "of_commune",
-          },
-          {
-            name: "Appartenance et appropriation",
-            id: "appartenance",
-          },
-          {
-            name: "Paysage et patrimoine culturel",
-            id: "patrimoine",
-          },
-        ]),
-      },
-      {
-        name: "Imaginaires et savoirs oraux",
-        children: getAtlasChildren("03", "imaginary", [
-          {
-            name: "Expressions, histoires et mystères",
-            id: "expressions",
-          },
-          {
-            name: "Images, analogies et métaphores",
-            id: "analogies",
-          },
-          {
-            name: "Spéculations et futures",
-            id: "speculations",
-          },
-          {
-            name: "Lieux imaginaires",
-            id: "places",
-          },
-        ]),
-      },
-      {
-        name: "Expériences de mobilité",
-        children: [
-          {
-            name: "Analyses",
-            children: [
-              {
-                name: "Accessibilité",
-                items: [
-                  {
-                    type: "tile",
-                    url: "atlas/analyses/mobility_index/20220614_hexa_range_code_grid_tot_vn_2056_v17_shp_df_weighted_20210917_ALL/{z}/{x}/{y}.png",
-                    crs: new Proj.CRS("EPSG:2056", EPSG_2056, {
-                      origin: [2493617.3434664933, 1120234.04876646609],
-                      resolutions: [
-                        24.8222344368640009, 12.4111172184320004,
-                        6.20555860921600022, 3.10277930460800011,
-                        1.55138965230400006,
-                      ],
-                      bounds: new Bounds(
-                        [2493617.3434664933, 1120234.04876646609],
-                        [2499058.06697712326, 1116386.60242875223]
-                      ),
-                    }),
-                  },
-                ],
-              },
-              {
-                name: "Facilitateurs",
-                items: [
-                  {
-                    type: "heatmap",
-                    url: "atlas/analyses/facilitators_obstacles/geojson_facilitateurs_20220622_tot_selection.geojson",
-                    latitude: "latitude",
-                    longitude: "longitude",
-                  },
-                  {
-                    type: "url",
-                    url: "atlas/analyses/facilitators_obstacles/geojson_facilitateurs_20220622_tot_selection.geojson",
-                    style:
-                      "atlas/analyses/facilitators_obstacles/20220627_facilitators_circles.sld",
-                    popup: function (
-                      properties: Record<string, string>
-                    ): string | undefined {
-                      return `<b>De quoi s'agit-il?</b>
-                    ${properties["what"]}
-
-                    <b>En quoi aide-t-il à la mobilité?</b>
-                    ${properties["why"]}`;
-                    },
-                    // getIconOptions: function (): IconOptions {
-                    //   return {
-                    //     iconUrl: "img/legends/blank.svg",
-                    //     iconSize: [16, 16],
-                    //   };
-                    // },
-                  },
-                ],
-              },
-              {
-                name: "Obstacles",
-                items: [
-                  {
-                    type: "heatmap",
-                    url: "atlas/analyses/facilitators_obstacles/geojson_obstacles_20220622_tot_selection.geojson",
-                    latitude: "latitude",
-                    longitude: "longitude",
-                    options: {
-                      gradient: {
-                        0.2: "blue",
-                        0.4: "purple",
-                        0.6: "orange",
-                        1: "red",
-                      },
-                    },
-                  },
-                  {
-                    type: "url",
-                    url: "atlas/analyses/facilitators_obstacles/geojson_obstacles_20220622_tot_selection.geojson",
-                    // style:
-                    //   "atlas/analyses/facilitators_obstacles/20220627_obstacles_cross.sld",
-                    popup: function (
-                      properties: Record<string, string>
-                    ): string | undefined {
-                      return `<b>De quoi s'agit-il?</b>
-                    ${properties["what"]}
-
-                    <b>En quoi entrave-t-il la mobilité?</b>
-                    ${properties["why"]}`;
-                    },
-                    getIconOptions: function (): IconOptions {
-                      return {
-                        iconUrl: "img/legends/blank.svg",
-                        iconSize: [16, 16],
-                      };
-                    },
-                  },
-                ],
-              },
-            ],
-          },
-          ...getAtlasChildren("04", "mobility", [
-            {
-              name: "Mobilité",
-              id: "gen",
-            },
-            {
-              name: "Rythmes et occurrences",
-              id: "rythm",
-            },
-            {
-              name: "Routes et chemins",
-              id: "roads",
-            },
-            {
-              name: "(Des)orientations",
-              id: "orientation",
-            },
-            {
-              name: "Lieux impopulaires",
-              id: "unpopular_places",
-            },
-          ]),
-        ],
-      },
-      {
-        name: "Dimensions non visuelles",
-        children: getAtlasChildren(
-          "05",
-          "non_visual",
-          [
-            {
-              name: "Attention au paysage",
-              id: "awareness",
-            },
-            {
-              name: "Son et olfaction",
-              id: "senses",
-            },
-          ],
-          {
-            figureType: "none",
-          }
-        ),
-      },
-      {
-        name: "Mémoire et temporalités plurielles",
-        children: getAtlasChildren("06", "memory", [
-          {
-            name: "Mémoire",
-            id: "memory",
-          },
-          {
-            name: "Réalité plurielle et frictions",
-            id: "friction",
-          },
-          {
-            name: "Lieux disparus et traces",
-            id: "traces",
-          },
-          {
-            name: "Transformations et mutations",
-            id: "mutations",
-          },
-          {
-            name: "Temporalités plurielles",
-            id: "plural",
-          },
-        ]),
-      },
-      {
-        name: "Bien-être et perception des risques",
-        children: getAtlasChildren("07", "risk", [
-          {
-            name: "Nuisances",
-            id: "nuisances",
-          },
-          {
-            name: "Perception des risques",
-            id: "perception",
-          },
-          {
-            name: "Bien-être (et mal-être)",
-            id: "wellbeing",
-          },
-        ]),
-      },
-      {
-        name: "Pratiques situées",
-        children: getAtlasChildren("08", "situated", [
-          {
-            name: "Paysage animé",
-            id: "landscape",
-          },
-          {
-            name: "Rituels et habitudes",
-            id: "rituals",
-          },
-          {
-            name: "Pratiques situées",
-            id: "practices",
-          },
-        ]),
-      },
-      {
-        name: "Territorialité",
-        children: getAtlasChildren("09", "territoriality", [
-          {
-            name: "Infrastructures et industries (fantômes)",
-            id: "ghosted",
-          },
-          {
-            name: "Interfaces et sols communs",
-            id: "interfaces",
-          },
-          {
-            name: "Archipel et micro-territoires",
-            id: "archipel",
-          },
-          {
-            name: "Centrifuge et centripète",
-            id: "centrifuge",
-          },
-          {
-            name: "Continuité et discontinuité",
-            id: "continuity",
-          },
-          {
-            name: "Îles inaccessibles",
-            id: "islands",
-          },
-          {
-            name: "Frontières et limites",
-            id: "borders",
-          },
-          {
-            name: "Territoires inexplorés",
-            id: "uncharted",
-          },
-          {
-            name: "Matérialités (attention aux détails)",
-            id: "materialities",
-          },
-          {
-            name: "Qualité spatiale",
-            id: "spatial_quality",
-          },
-        ]),
-      },
-      {
-        name: "Écologies politiques",
-        children: getAtlasChildren("10", "political", [
-          {
-            name: "Sphère politique",
-            id: "realms",
-          },
-          {
-            name: "Promoteurs, investisseurs et densification",
-            id: "promotors",
-          },
-          {
-            name: "Propriété (privé/public)",
-            id: "property",
-          },
-          {
-            name: "Savoirs-faire, initiatives et résistances",
-            id: "savoirfaires",
-          },
-          {
-            name: "Panorama social",
-            id: "social",
-          },
-        ]),
-      },
-    ],
-  },
-  {
-    id: "environment",
-    name: "Contextes et fonds de carte",
-    description:
-      "Les supports de carte facilitent la lecture du territoire. Cependant ils tendent à figer ce même territoire en des images conventionnelles et bien souvent administratives ou routières. C’est pourquoi chaque chapitre propose différentes couches de cartes à tester par vous-même. <br>Vous trouverez dans cette section des cartes plus générales pour vous situer facilement.",
-    active: false,
-    layers: [
-      {
-        name: "Fond de carte ALICE",
-        items: [
-          {
-            type: "tile",
-            url: "general/basemap/general_basemap/{z}/{x}/{y}.png",
-            crs: new Proj.CRS("EPSG:2056", EPSG_2056, {
-              origin: [2491284.60725472914, 1123583.6651326362],
-              resolutions: [
-                54.1325883203840021, 27.0662941601920011, 13.5331470800960005,
-                6.76657354004800027, 3.38328677002400013, 1.69164338501200007,
-                0.845821692506000034,
-              ],
-              bounds: new Bounds(
-                [2491284.60725472914, 1123583.6651326362],
-                [2501274.60726491734, 1113593.66512244777]
-              ),
-            }),
-          },
-        ],
-      },
-      {
-        name: "Carte Nationale",
-        items: [
-          {
-            type: "tile",
-            ...tileLayerProps.swisstopo_pixelkarte_farbe_2056,
-          },
-        ],
-      },
-      {
-        name: "Photo aérienne",
-        items: [{ type: "tile", ...tileLayerProps.swisstopo_photo_2056 }],
-      },
-      {
-        name: "Grille kilométrique",
-        items: [
-          {
-            type: "url",
-            url: "general/grid/general_grid_km.geojson",
-            style: true,
-          },
-        ],
-      },
-    ],
-  },
-];
-const lasiglegendItems: { color: string; text: string }[] = [
-  {
-    color: "#1a9641",
-    text: "0.000 - 0.077 : Espace particulièrement favorable à la mobilité piétonne",
-  },
-  {
-    color: "#a6d96a",
-    text: "0.077 - 0.223 : Espace modérément favorable à la mobilité piétonne",
-  },
-  {
-    color: "#ffffc0",
-    text: "0.223 - 0.373 : Espace neutre en termes de mobilité piétonne",
-  },
-  {
-    color: "#fdae61",
-    text: "0.373 - 0.596 : Espace modérément défavorable à la mobilité piétonne",
-  },
-  {
-    color: "#d7191c",
-    text: "0.596 - 1.000 : Espace particulièrement défavorable à la mobilité piétonne",
-  },
-];
-
 const webMap = ref<InstanceType<typeof WebMap>>();
 const zoom = ref<number>(22);
-const selectedTreeviewItems = ref<TreeviewItem<Layer>[][]>([]);
-const mapItems = ref<MapGroupItem[]>([]);
+// shallowRef: the items hold Leaflet objects, which must not become reactive.
+const selectedTreeviewItems = shallowRef<TreeviewItem<Layer>[][]>([]);
+const openedCategoryIds = ref<CategoryId[]>(["mapping"]);
+const mapItems = shallowRef<MapGroupItem[]>([]);
 const selectedCategoryId = ref<CategoryId>("mapping");
 const lastSelectedLayerIds = ref<Set<string>>(new Set());
 const lastSelectedLayerId = ref<string>("");
 const fullscreen = ref<boolean>(false);
 
-function getInterviewChildren(id: string, voiceCallout = true): Layer[] {
-  return [
-    {
-      name: "Voix",
-      items: [
-        ...(voiceCallout
-          ? [
-              {
-                type: "url",
-                url: `interview/voix/int_${id}_voices_callout.geojson`,
-                style:
-                  "interview/voix/symbol/symbol_constellation_voices_callout.sld",
-              } as LayerItem,
-            ]
-          : []),
-        {
-          type: "url",
-          url: `interview/voix/int_${id}_voices_pts.geojson`,
-          popup: "Text Content",
-          getIconOptions: function (feature: Feature): IconOptions {
-            const properties = feature.properties as Record<string, string>;
-            const farAway = properties["far_away"];
-            const popupAnchor = point(186, 0);
-            switch (farAway) {
-              case "false":
-                return {
-                  iconUrl: "img/legends/voices.png",
-                  iconSize: [40, 40],
-                  popupAnchor: popupAnchor,
-                };
-              case "in":
-                return {
-                  iconUrl: "img/legends/voices-in.svg",
-                  iconSize: [20, 20],
-                  popupAnchor: popupAnchor,
-                };
-              case "out":
-                return {
-                  iconUrl: "img/legends/voices.png",
-                  iconSize: [20, 20],
-                  popupAnchor: popupAnchor,
-                };
-            }
-            let size = 64;
-            if (getBooleanFromString(properties["_LOC_Far a"])) {
-              size = 32;
-            } else if (getBooleanFromString(properties["_LOC_Gener"])) {
-              size = 16;
-            }
-            return {
-              iconUrl: "img/legends/voices.png",
-              iconSize: [size, size],
-              popupAnchor: popupAnchor,
-            };
-          },
-        },
-      ],
-    },
-    {
-      name: "Parcours",
-      items: [
-        {
-          type: "url",
-          url: `interview/parcours/int_${id}_parcours.geojson`,
-          style: true,
-        },
-      ],
-    },
-    {
-      name: "Constellation",
-      items: [
-        {
-          type: "url",
-          url: `interview/constellation/${id}/metadata.json`,
-        },
-      ],
-    },
-    {
-      name: "Horizons",
-      items: [
-        {
-          type: "tile",
-          url: `interview/horizons/int_${id}_horizons/{z}/{x}/{y}.png`,
-          crs: new Proj.CRS("EPSG:2056", EPSG_2056, {
-            origin: [2493710.47854159307, 1121568.0334584068],
-            resolutions: [
-              27.0666760742400001, 13.5333380371200001, 6.76666901856000003,
-              3.38333450928000001, 1.69166725464000001, 0.845833627320000003,
-              0.422916813660000002,
-            ],
-            bounds: new Bounds(
-              [2493710.47854159307, 1121568.0334584068],
-              [2499704.47854159633, 1115574.03345840354]
-            ),
-          }),
-        },
-      ],
-    },
-  ];
-}
-function getAtlasChildren(
-  id: string,
-  name: string,
-  voices: {
-    name: string;
-    id: string;
-  }[],
-  option?: {
-    cadreType?: "url" | "tile" | "all";
-    figureType?: "url" | "tile" | "none";
-    figure?: string[];
-  }
-): Layer[] {
-  const cadreType = option?.cadreType ?? "tile";
-  const figureType = option?.figureType ?? "tile";
-  const figure = option?.figure ?? [""];
-  const cadreItems: LayerItem[] = [];
-  if (cadreType === "url" || cadreType === "all") {
-    cadreItems.push({
-      type: "url",
-      url: `atlas/cadre/${id}/metadata.json`,
-    });
-  }
-  if (cadreType === "tile" || cadreType === "all") {
-    cadreItems.push({
-      type: "tile",
-      url: `atlas/cadre/atlas_${id}_${name}_cadre/{z}/{x}/{y}.png`,
-      crs: new Proj.CRS("EPSG:2056", EPSG_2056, {
-        origin: [2491284.74821705418, 1123583.5241703114],
-        resolutions: [
-          72.1788214780160047, 36.0894107390080023, 18.0447053695040012,
-          9.02235268475200058, 4.51117634237600029, 2.25558817118800015,
-          1.12779408559400007, 0.563897042797000037,
-        ],
-        bounds: new Bounds(
-          [2491284.74821705418, 1123583.5241703114],
-          [2501274.74822724564, 1113593.5241601197]
-        ),
-      }),
-    });
-  }
-  const figureItems: LayerItem[] = [];
-  if (figureType === "url") {
-    figureItems.push(
-      ...figure.map(
-        (suffix) =>
-          ({
-            type: "url",
-            url: `atlas/figure/atlas_${id}_${name}${suffix}_figure.geojson`,
-            style: true,
-          } as LayerItem)
-      )
-    );
-  }
-  if (figureType === "tile") {
-    figureItems.push({
-      type: "tile",
-      url: `atlas/figure/atlas_${id}_${name}_figure/{z}/{x}/{y}.png`,
-      crs: new Proj.CRS("EPSG:2056", EPSG_2056, {
-        origin: [2491284.74821705418, 1123583.5241703114],
-        resolutions: [
-          72.1788214780160047, 36.0894107390080023, 18.0447053695040012,
-          9.02235268475200058, 4.51117634237600029, 2.25558817118800015,
-          1.12779408559400007, 0.563897042797000037,
-        ],
-        bounds: new Bounds(
-          [2491284.74821705418, 1123583.5241703114],
-          [2501274.74822724564, 1113593.5241601197]
-        ),
-      }),
-    });
-  }
-  return [
-    {
-      name: "Voix",
-      children: voices.map((voice) => ({
-        name: voice.name,
-        items: [
-          {
-            type: "url",
-            url: `atlas/voix/${id}_${name}/atlas_${id}_${name}_${voice.id}.geojson`,
-            style: `atlas/voix/${id}_${name}/atlas_${id}_${name}_voices.sld`,
-            options: {
-              fillOpacity: 0.66,
-            },
-            popup: function (
-              properties: Record<string, string>
-            ): string | undefined {
-              return `<b>${voice.name}</b>
-
-                ${properties["Text Content"]}`;
-            },
-          },
-        ],
-      })),
-    },
-    ...(figureItems.length > 0
-      ? [
-          {
-            name: "Figures",
-            items: figureItems,
-          } as Layer,
-        ]
-      : []),
-    {
-      name: "Cadre",
-      items: cadreItems,
-    },
-  ];
-}
 async function getMapItem(layerItem: LayerItem): Promise<MapItem[]> {
   if (!layerItem.url.startsWith("https://")) {
     layerItem.url = getDataUrl(layerItem.url);
@@ -769,9 +60,7 @@ async function getMapItem(layerItem: LayerItem): Promise<MapItem[]> {
   switch (layerItem.type) {
     case "url": {
       if (layerItem.url.endsWith("metadata.json")) {
-        const metadata = await axios
-          .get<Metadata>(layerItem.url)
-          .then((response) => response.data);
+        const metadata: Metadata = await (await fetchOk(layerItem.url)).json();
         const prefix = layerItem.url.replace("metadata.json", "");
         return metadata.layers.map(
           (layer) =>
@@ -812,9 +101,6 @@ async function getMapItem(layerItem: LayerItem): Promise<MapItem[]> {
       throw new Error("Expected type");
   }
 }
-function getDataUrl(path: string): string {
-  return `${process.env.VUE_APP_DATA_URL}/${path}`;
-}
 function getTreeviewItems(
   layers: Layer[],
   idPrefix: string,
@@ -841,20 +127,27 @@ function getTreeviewItems(
     };
   });
 }
-function clickCategory(category: Category): void {
-  if (!category.active) {
-    selectedCategoryId.value = category.id;
-    switch (category.id) {
+function selectItems(index: number, items: TreeviewItem<Layer>[]): void {
+  selectedTreeviewItems.value = categories.map((_, i) =>
+    i === index ? items : (selectedTreeviewItems.value[i] ?? [])
+  );
+}
+function openCategory(ids: unknown): void {
+  const id = (ids as CategoryId[])[0];
+  if (id && id !== selectedCategoryId.value) {
+    selectedCategoryId.value = id;
+    switch (id) {
       case "mapping":
-        selectedTreeviewItems.value[1] = [];
+        selectItems(1, []);
         break;
       case "atlas":
-        selectedTreeviewItems.value[0] = [];
+        selectItems(0, []);
         break;
     }
   }
 }
-function clickLayer(): void {
+function clickLayer(index: number, items: unknown): void {
+  selectItems(index, items as TreeviewItem<Layer>[]);
   const selectedLayerIds = selectedTreeviewItems.value
     .flat()
     .map((item) => item.id);
@@ -870,8 +163,18 @@ function clickLayer(): void {
     newIds = new Set(Array.from(newIds).map((id) => id.substring(0, index)));
   }
   if (newIds.size > 0) {
-    lastSelectedLayerId.value = newIds.values().next().value;
+    lastSelectedLayerId.value = newIds.values().next().value ?? "";
   }
+}
+
+const treeviewItems = categories.map((category) =>
+  getTreeviewItems(category.layers, category.id)
+);
+function getLeaves(item: TreeviewItem<Layer>): TreeviewItem<Layer>[] {
+  return item.children ? item.children.flatMap(getLeaves) : [item];
+}
+function getTreeviewItemProps(item: Record<string, unknown>) {
+  return { disabled: item.disabled };
 }
 
 onMounted(() => {
@@ -879,95 +182,46 @@ onMounted(() => {
   const preselectedIndex = random(layers.length - 1);
   layers[preselectedIndex].selected = true;
 
-  selectedTreeviewItems.value = categories.map((category) =>
-    getTreeviewItems(category.layers, category.id, (layer) => !!layer.selected)
+  // The tree view takes leaf items only: select the leaves of the layer.
+  selectedTreeviewItems.value = treeviewItems.map((items) =>
+    items.filter((item) => item.value.selected).flatMap(getLeaves)
   );
 });
 
 watch(fullscreen, () => window.dispatchEvent(new Event("resize")));
-watch(
-  selectedTreeviewItems,
-  async (value) => {
-    let zIndex = 0;
-    const items: MapGroupItem[] = await Promise.all(
-      value
-        .flat()
-        .flatMap((item) => item.children ?? [item])
-        .map(async (item) => {
-          const mapItems = await Promise.all(
-            (item.value.items ?? [])
-              .filter((layerItem): layerItem is LayerItem => !!layerItem)
-              .map((layerItem) => getMapItem(layerItem))
-          ).then((items) => items.flat());
-          return {
-            id: item.id,
-            zIndex: zIndex--,
-            children: mapItems,
-          } as MapGroupItem;
-        })
-    );
-    items.push({
-      id: "repere",
-      zIndex: zIndex--,
-      children: [
-        new UrlMapItem(
-          getDataUrl("general/repere/general_background_repere.geojson"),
-          {
-            styleUrl: getDataUrl(
-              "general/repere/general_background_repere.sld"
-            ),
-          }
-        ),
-      ],
-    });
-    mapItems.value = items;
-  },
-  {
-    deep: true,
-  }
-);
-
-type CategoryId = "mapping" | "atlas" | "environment";
-
-interface Category {
-  id: CategoryId;
-  name: string;
-  description: string;
-  active: boolean;
-  layers: Layer[];
-}
-
-interface Layer {
-  name: string;
-  items?: LayerItem[];
-  selected?: boolean;
-  disabled?: boolean;
-  children?: Layer[];
-}
-
-type LayerItem = UrlLayerItem | TileLayerItem | HeatmapLayerItem;
-
-interface UrlLayerItem {
-  type: "url";
-  url: string;
-  popup?: string | ((properties: Record<string, string>) => string | undefined);
-  style?: boolean | string;
-  options?: PathOptions;
-  getIconOptions?: (feature: Feature) => IconOptions;
-}
-interface TileLayerItem {
-  type: "tile";
-  url: string;
-  options?: TileLayerOptions;
-  crs?: Proj.CRS;
-}
-interface HeatmapLayerItem {
-  type: "heatmap";
-  url: string;
-  latitude?: string;
-  longitude?: string;
-  options?: HeatLayerOptions;
-}
+watch(selectedTreeviewItems, async (value) => {
+  let zIndex = 0;
+  const items: MapGroupItem[] = await Promise.all(
+    value
+      .flat()
+      .flatMap((item) => item.children ?? [item])
+      .map(async (item) => {
+        const mapItems = await Promise.all(
+          (item.value.items ?? [])
+            .filter((layerItem): layerItem is LayerItem => !!layerItem)
+            .map((layerItem) => getMapItem(layerItem))
+        ).then((items) => items.flat());
+        return {
+          id: item.id,
+          zIndex: zIndex--,
+          children: mapItems,
+        } as MapGroupItem;
+      })
+  );
+  items.push({
+    id: "repere",
+    zIndex: zIndex--,
+    children: [
+      new UrlMapItem(
+        getDataUrl("general/repere/general_background_repere.geojson"),
+        {
+          styleUrl: getDataUrl("general/repere/general_background_repere.sld"),
+        }
+      ),
+    ],
+  });
+  mapItems.value = items;
+});
 </script>
 
 <template>
@@ -981,60 +235,71 @@ interface HeatmapLayerItem {
         </span>
       </div>
       <a href="https://epfl.ch" target="_blank">
-        <v-img
-          contain
-          src="/logo/EPFL_Logo_184X53.svg"
-          height="50px"
-          width="100px"
-        />
+        <v-img src="/logo/EPFL_Logo_184X53.svg" height="50px" width="100px" />
       </a>
       <v-btn
         icon
+        variant="text"
         color="primary"
         class="ml-3"
         @click="fullscreen = !fullscreen"
       >
-        <v-icon x-large>{{
-          fullscreen ? "mdi-fullscreen-exit" : "mdi-fullscreen"
-        }}</v-icon>
+        <v-icon
+          size="40"
+          :icon="fullscreen ? mdiFullscreenExit : mdiFullscreen"
+        />
       </v-btn>
-      <v-btn icon color="primary" class="ml-3" @click="appStore.toggleAppBar">
-        <v-icon x-large>mdi-menu</v-icon>
+      <v-btn
+        icon
+        variant="text"
+        color="primary"
+        class="ml-3"
+        @click="appStore.toggleAppBar"
+      >
+        <v-icon size="40" :icon="mdiMenu" />
       </v-btn>
     </div>
     <v-divider />
     <div class="flex-grow-1 d-flex flex-row">
       <div v-if="!fullscreen" class="d-flex flex-column">
         <div class="flex-even">
-          <v-list dense width="330" height="100%">
+          <v-list
+            v-model:opened="openedCategoryIds"
+            density="compact"
+            open-strategy="single"
+            width="330"
+            height="100%"
+            @update:opened="openCategory"
+          >
             <v-list-group
               v-for="(item, index) in categories"
               :key="index"
-              v-model="item.active"
-              color
-              no-action
-              @click="clickCategory(item)"
+              :value="item.id"
             >
-              <template #activator>
-                <v-list-item-content>
+              <template #activator="{ props: activatorProps }">
+                <v-list-item v-bind="activatorProps">
                   <v-list-item-title class="font-weight-black">
                     <h3>{{ item.name }}</h3>
                   </v-list-item-title>
-                </v-list-item-content>
+                </v-list-item>
               </template>
               <!-- eslint-disable-next-line vue/no-v-html -->
               <p class="mx-3" v-html="item.description" />
               <v-treeview
-                v-model="selectedTreeviewItems[index]"
-                dense
-                :items="getTreeviewItems(item.layers, item.id)"
-                off-icon="mdi-square-outline"
-                on-icon="mdi-square"
-                indeterminate-icon="mdi-square"
+                :model-value="selectedTreeviewItems[index]"
+                density="compact"
+                :items="treeviewItems[index]"
+                item-title="name"
+                item-value="id"
+                :item-props="getTreeviewItemProps"
+                :false-icon="mdiSquareOutline"
+                :true-icon="mdiSquare"
+                :indeterminate-icon="mdiSquare"
                 return-object
                 selectable
+                select-strategy="classic"
                 selected-color="secondary"
-                @input="clickLayer"
+                @update:model-value="clickLayer(index, $event)"
               />
             </v-list-group>
           </v-list>
@@ -1042,8 +307,12 @@ interface HeatmapLayerItem {
         <v-divider />
         <div class="d-flex">
           <simple-dialog class="flex-even">
-            <template #activator="{ on, attrs }">
-              <v-btn v-bind="attrs" class="flex-even btn-left" text v-on="on">
+            <template #activator="{ props: activatorProps }">
+              <v-btn
+                v-bind="activatorProps"
+                class="flex-even btn-left"
+                variant="text"
+              >
                 Infos
               </v-btn>
             </template>
@@ -1154,35 +423,24 @@ interface HeatmapLayerItem {
               <div class="d-flex">
                 <a href="https://epfl.ch/" target="_blank">
                   <v-img
-                    contain
                     src="/logo/EPFL_Logo_184X53.svg"
                     height="50px"
                     width="100px"
                   />
                 </a>
                 <a href="https://www.epfl.ch/labs/alice/" target="_blank">
-                  <v-img
-                    contain
-                    src="/logo/alice.png"
-                    height="50px"
-                    width="100px"
-                  />
+                  <v-img src="/logo/alice.png" height="50px" width="100px" />
                 </a>
                 <a href="https://www.epfl.ch/labs/lasig/" target="_blank">
-                  <v-img
-                    contain
-                    src="/logo/lasig.png"
-                    height="50px"
-                    width="100px"
-                  />
+                  <v-img src="/logo/lasig.png" height="50px" width="100px" />
                 </a>
               </div>
             </template>
           </simple-dialog>
           <v-divider vertical />
           <simple-dialog class="flex-even">
-            <template #activator="{ on, attrs }">
-              <v-btn v-bind="attrs" class="flex-even" text v-on="on">
+            <template #activator="{ props: activatorProps }">
+              <v-btn v-bind="activatorProps" class="flex-even" variant="text">
                 Tutoriel
               </v-btn>
             </template>
@@ -1208,8 +466,12 @@ interface HeatmapLayerItem {
           </simple-dialog>
           <v-divider vertical />
           <simple-dialog class="flex-even">
-            <template #activator="{ on, attrs }">
-              <v-btn v-bind="attrs" class="flex-even btn-right" text v-on="on">
+            <template #activator="{ props: activatorProps }">
+              <v-btn
+                v-bind="activatorProps"
+                class="flex-even btn-right"
+                variant="text"
+              >
                 A Propos
               </v-btn>
             </template>
@@ -1349,7 +611,7 @@ interface HeatmapLayerItem {
           :items="mapItems"
           :min-zoom="minZoom"
           :max-zoom="maxZoom"
-          :zoom.sync="zoom"
+          :zoom="zoom"
         />
         <v-divider />
         <div v-if="!fullscreen" class="d-flex flex-row">
@@ -2052,15 +1314,18 @@ interface HeatmapLayerItem {
       <ul>
         <li>
           Le chapitre
-          <v-tooltip bottom max-width="512">
-            <template #activator="{ on, attrs }">
+          <v-tooltip location="bottom" max-width="512">
+            <template #activator="{ props: activatorProps }">
               <span
-                v-bind="attrs"
+                v-bind="activatorProps"
                 class="d-inline-flex font-weight-bold"
-                v-on="on"
               >
                 Cartographies affectives&nbsp;
-                <v-icon color="primary" small> mdi-information-outline </v-icon>
+                <v-icon
+                  color="primary"
+                  size="small"
+                  :icon="mdiInformationOutline"
+                />
               </span>
             </template>
             <p class="text-justify">
@@ -2078,15 +1343,18 @@ interface HeatmapLayerItem {
         </li>
         <li>
           Le chapitre
-          <v-tooltip bottom max-width="512">
-            <template #activator="{ on, attrs }">
+          <v-tooltip location="bottom" max-width="512">
+            <template #activator="{ props: activatorProps }">
               <span
-                v-bind="attrs"
+                v-bind="activatorProps"
                 class="d-inline-flex font-weight-bold"
-                v-on="on"
               >
                 Atlas des paysages de mobilité&nbsp;
-                <v-icon color="primary" small> mdi-information-outline </v-icon>
+                <v-icon
+                  color="primary"
+                  size="small"
+                  :icon="mdiInformationOutline"
+                />
               </span>
             </template>
             <p class="text-justify">
@@ -2104,15 +1372,18 @@ interface HeatmapLayerItem {
         </li>
         <li>
           Le chapitre
-          <v-tooltip bottom max-width="512">
-            <template #activator="{ on, attrs }">
+          <v-tooltip location="bottom" max-width="512">
+            <template #activator="{ props: activatorProps }">
               <span
-                v-bind="attrs"
+                v-bind="activatorProps"
                 class="d-inline-flex font-weight-bold"
-                v-on="on"
               >
                 Contexte et fonds de cartes&nbsp;
-                <v-icon color="primary" small> mdi-information-outline </v-icon>
+                <v-icon
+                  color="primary"
+                  size="small"
+                  :icon="mdiInformationOutline"
+                />
               </span>
             </template>
             <p class="text-justify">
@@ -2154,7 +1425,7 @@ interface HeatmapLayerItem {
 
 <style lang="scss" scoped>
 .v-divider {
-  border-color: var(--v-primary-base) !important;
+  border-color: rgb(var(--v-theme-primary)) !important;
   z-index: 1;
 }
 

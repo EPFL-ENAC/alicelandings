@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { EPSG_2056, EPSG_21781 } from "@/utils/leaflet";
-import { BaseLayer, MapGroupItem, MapLayer } from "@/utils/webMap";
-import { identify } from "geoblaze";
-import parseGeoRaster from "georaster";
-import GeoRasterLayer, { GeoRaster } from "georaster-layer-for-leaflet";
+import {
+  BaseLayer,
+  loadGeoRasterLayer,
+  MapGroupItem,
+  MapLayer,
+  parseGeoRaster,
+} from "@/utils/webMap";
+import type { GeoRaster } from "georaster-layer-for-leaflet";
 import {
   Control,
   control,
@@ -22,16 +26,14 @@ import "leaflet.heat";
 import { clone, sortBy } from "lodash";
 import proj4 from "proj4";
 import "proj4leaflet";
-import { concat, from, Subscription } from "rxjs";
-import { first, map } from "rxjs/operators";
 import {
   computed,
-  defineExpose,
-  defineProps,
+  markRaw,
   onMounted,
   ref,
+  shallowRef,
+  triggerRef,
   watch,
-  withDefaults,
 } from "vue";
 
 const props = withDefaults(
@@ -62,11 +64,13 @@ defineExpose({ deleteLayer, getLayers, moveLayerToFront });
 
 let leafletMap: Map | undefined = undefined;
 
-const selectedCrs = ref<CRS>();
+const selectedCrs = shallowRef<CRS>();
 const loading = ref<boolean>(false);
 const layers = ref<MapLayer[]>([]);
-const demGeorasters = ref<GeoRaster[]>([]);
-const mousemoveSubscription = ref<Subscription>();
+const demGeorasters = shallowRef<GeoRaster[]>([]);
+// Each pointer event takes a new number, so a slow altitude lookup can tell
+// that it is stale.
+let mousemoveId = 0;
 
 const crs = computed<CRS>(() => {
   return (
@@ -89,29 +93,34 @@ onMounted(() => {
         const positionText = `Lat/Lon:
           (${e.latlng.lat.toFixed(4)}; ${e.latlng.lng.toFixed(4)})`;
         container.innerHTML = positionText;
-        mousemoveSubscription.value?.unsubscribe();
-        mousemoveSubscription.value = concat(
-          ...demGeorasters.value
-            .map((georaster) => identify(georaster, [point.x, point.y]))
-            .filter((promise): promise is Promise<number[]> => promise !== null)
-            .map((promise) => from(promise))
-        )
-          .pipe(
-            map((values) => values[0]),
-            first((altitude) => !!altitude, null) // defined && !== 0
-          )
-          .subscribe((altitude) => {
-            container.innerHTML =
-              altitude !== null
-                ? [`Altitude: ${altitude.toFixed(0)} m`, positionText].join(
-                    "<br>"
-                  )
-                : positionText;
-          });
+        const id = ++mousemoveId;
+        (async () => {
+          // geoblaze is large, so the browser loads it at first use.
+          const { identify } = await import("geoblaze");
+          const lookups = demGeorasters.value.map((georaster) =>
+            identify(georaster, [point.x, point.y])
+          );
+          let altitude: number | null = null;
+          for (const lookup of lookups) {
+            // The first DEM that has a value here wins. 0 means no data.
+            altitude = (await lookup)?.[0] || null;
+            if (altitude) {
+              break;
+            }
+          }
+          if (id !== mousemoveId) {
+            return;
+          }
+          container.innerHTML =
+            altitude !== null
+              ? [`Altitude: ${altitude.toFixed(0)} m`, positionText].join(
+                  "<br>"
+                )
+              : positionText;
+        })();
       });
       leafletMap.addEventListener("mouseout", () => {
-        mousemoveSubscription.value?.unsubscribe();
-        mousemoveSubscription.value = undefined;
+        mousemoveId++;
         container.innerHTML = "";
       });
       return container;
@@ -157,14 +166,16 @@ onMounted(() => {
   if (props.printable) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (control as any).browserPrint().addTo(leafletMap);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (Control as any).BrowserPrint.Utils.registerLayer(
-      GeoRasterLayer,
-      "GeoRasterLayer",
+    loadGeoRasterLayer().then((GeoRasterLayer) =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      function (layer: any) {
-        return new GeoRasterLayer(layer.options);
-      }
+      (Control as any).BrowserPrint.Utils.registerLayer(
+        GeoRasterLayer,
+        "GeoRasterLayer",
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        function (layer: any) {
+          return new GeoRasterLayer(layer.options);
+        }
+      )
     );
   }
 
@@ -175,9 +186,14 @@ watch(
   () => props.dems,
   (dems) => {
     demGeorasters.value = [];
+    if (dems.length) {
+      // Start the download now, so that the first altitude lookup is fast.
+      import("geoblaze");
+    }
     dems.forEach((dem) => {
-      parseGeoRaster(dem).then((georaster: GeoRaster) => {
+      parseGeoRaster(dem).then((georaster) => {
         demGeorasters.value.push(georaster);
+        triggerRef(demGeorasters);
       });
     });
   },
@@ -216,7 +232,8 @@ watch(
           item.zIndex
         );
         leafletMap?.addLayer(layerGroup);
-        layers.value.push(mapLayer);
+        // markRaw: a reactive proxy around a Leaflet layer breaks Leaflet.
+        layers.value.push(markRaw(mapLayer));
         return Promise.all(
           item.children.map((itemLayer) =>
             itemLayer.getLayer().then((layer) => layerGroup.addLayer(layer))
@@ -295,13 +312,13 @@ function getLayers(): MapLayer[] {
 <style lang="scss">
 .leaflet-bar {
   border-radius: 0 !important;
-  border-color: var(--v-primary-base) !important;
+  border-color: rgb(var(--v-theme-primary)) !important;
 
   a {
-    border-color: var(--v-primary-base);
+    border-color: rgb(var(--v-theme-primary));
 
     &:hover {
-      border-color: var(--v-primary-base);
+      border-color: rgb(var(--v-theme-primary));
     }
   }
 }
@@ -320,7 +337,7 @@ function getLayers(): MapLayer[] {
 
 .leaflet-popup-content-wrapper {
   border-radius: 0;
-  border: 1px solid var(--v-primary-base);
+  border: 1px solid rgb(var(--v-theme-primary));
   box-shadow: none;
   padding: 0px;
 
