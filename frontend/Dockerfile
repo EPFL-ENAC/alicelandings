@@ -10,7 +10,7 @@ FROM nginx:1.31-alpine AS production-stage
 # upgrade takes the fixes that the base image does not have yet.
 # GIT_SHA changes on each commit, so the upgrade never comes from the cache.
 ARG GIT_SHA=local
-RUN apk upgrade --no-cache
+RUN echo "Alpine packages upgraded at commit ${GIT_SHA}" && apk upgrade --no-cache
 RUN mkdir /app
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY security-headers.conf /etc/nginx/security-headers.conf
