@@ -1,4 +1,4 @@
-FROM osgeo/gdal:latest
+FROM ghcr.io/osgeo/gdal:ubuntu-full-3.13.3
 
 COPY ./script.sh /opt/script.sh
 

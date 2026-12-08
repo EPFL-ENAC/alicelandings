@@ -1,11 +1,11 @@
-FROM node:16 as build-stage
+FROM node:24 AS build-stage
 WORKDIR /app
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 COPY ./ .
 RUN npm run build
 
-FROM httpd:2.4 as production-stage
+FROM httpd:2.4 AS production-stage
 RUN apt-get update && apt-get install -y \
     apache2-dev \
     libssl-dev \
