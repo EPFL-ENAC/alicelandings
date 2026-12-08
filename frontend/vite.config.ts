@@ -21,5 +21,4 @@ export default defineConfig({
   },
   // Some map libraries are built for Node and read `global`.
   define: { global: "globalThis" },
-  build: { sourcemap: true },
 });

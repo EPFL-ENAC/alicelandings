@@ -14,10 +14,6 @@ These items are correct for our design. They are not vulnerabilities.
   balancer adds this header and redirects HTTP to HTTPS before a request gets
   to the container. If the site is served without this load balancer, that is
   a vulnerability.
-- The production build publishes source maps (`build.sourcemap` in
-  `frontend/vite.config.ts`). The source code is public under the GPL, so the
-  maps show nothing new. If this repository becomes private, that is a
-  vulnerability.
 - `frontend/src/views/PlhebiciteView.vue` renders the category descriptions
   with `v-html`. The descriptions are constants in
   `frontend/src/views/plhebiciteData.ts`, written by the developers. If a
