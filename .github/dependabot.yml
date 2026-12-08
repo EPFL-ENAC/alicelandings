@@ -1,0 +1,56 @@
+version: 2
+updates:
+  # Only dev, to avoid pull requests on the main branch.
+  #
+  # Cooldown: Dependabot waits before it opens a pull request for a new
+  # version. Most malicious releases are flagged or removed within days.
+  # Security updates ignore the cooldown.
+  - package-ecosystem: "npm"
+    directories:
+      - "/"
+      - "/frontend"
+    schedule:
+      interval: "daily"
+    target-branch: "dev"
+    cooldown:
+      default-days: 2
+      semver-major-days: 30
+      semver-minor-days: 7
+      semver-patch-days: 3
+    open-pull-requests-limit: 10
+    assignees:
+      - "guilbep"
+    labels:
+      - "dependencies"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # georaster 1.6.0 fails to parse the rasters ("reading 'projection'").
+      - dependency-name: "georaster"
+
+  # Base images in Dockerfiles (FROM tags).
+  - package-ecosystem: "docker"
+    directories:
+      - "/frontend"
+      - "/data"
+    schedule:
+      interval: "weekly"
+    target-branch: "dev"
+    assignees:
+      - "guilbep"
+    labels:
+      - "dependencies"
+
+  # Actions are pinned by commit SHA (a tag can move): this keeps the SHA and
+  # its version comment up to date.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    target-branch: "dev"
+    cooldown:
+      default-days: 2
+    assignees:
+      - "guilbep"
+    labels:
+      - "dependencies"
