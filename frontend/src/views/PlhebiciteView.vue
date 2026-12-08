@@ -546,7 +546,7 @@ const zoom = ref<number>(22);
 // shallowRef: the items hold Leaflet objects, which must not become reactive.
 const selectedTreeviewItems = shallowRef<TreeviewItem<Layer>[][]>([]);
 const openedCategoryIds = ref<CategoryId[]>(["mapping"]);
-const mapItems = ref<MapGroupItem[]>([]);
+const mapItems = shallowRef<MapGroupItem[]>([]);
 const selectedCategoryId = ref<CategoryId>("mapping");
 const lastSelectedLayerIds = ref<Set<string>>(new Set());
 const lastSelectedLayerId = ref<string>("");
@@ -999,7 +999,7 @@ interface HeatmapLayerItem {
         class="ml-3"
         @click="fullscreen = !fullscreen"
       >
-        <v-icon size="x-large">{{
+        <v-icon size="40">{{
           fullscreen ? "mdi-fullscreen-exit" : "mdi-fullscreen"
         }}</v-icon>
       </v-btn>
@@ -1010,7 +1010,7 @@ interface HeatmapLayerItem {
         class="ml-3"
         @click="appStore.toggleAppBar"
       >
-        <v-icon size="x-large">mdi-menu</v-icon>
+        <v-icon size="40">mdi-menu</v-icon>
       </v-btn>
     </div>
     <v-divider />
