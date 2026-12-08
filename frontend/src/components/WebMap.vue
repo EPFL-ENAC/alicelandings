@@ -92,7 +92,7 @@ onMounted(() => {
         const point = crs.value.project(e.latlng);
         const positionText = `Lat/Lon:
           (${e.latlng.lat.toFixed(4)}; ${e.latlng.lng.toFixed(4)})`;
-        container.innerHTML = positionText;
+        container.textContent = positionText;
         const id = ++mousemoveId;
         (async () => {
           // geoblaze is large, so the browser loads it at first use.
@@ -111,17 +111,18 @@ onMounted(() => {
           if (id !== mousemoveId) {
             return;
           }
-          container.innerHTML =
-            altitude !== null
-              ? [`Altitude: ${altitude.toFixed(0)} m`, positionText].join(
-                  "<br>"
-                )
-              : positionText;
+          if (altitude !== null) {
+            container.replaceChildren(
+              `Altitude: ${altitude.toFixed(0)} m`,
+              document.createElement("br"),
+              positionText
+            );
+          }
         })();
       });
       leafletMap.addEventListener("mouseout", () => {
         mousemoveId++;
-        container.innerHTML = "";
+        container.textContent = "";
       });
       return container;
     },
