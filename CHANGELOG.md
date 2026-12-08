@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.1.0](https://github.com/EPFL-ENAC/alicelandings/compare/v1.0.2...v1.1.0) (2026-12-08)
+
+
+### Features
+
+* **frontend:** migrate to Vue 3, Vuetify 4 and Vite ([6fd9af1](https://github.com/EPFL-ENAC/alicelandings/commit/6fd9af1ed7497a732aef87d2cd0e26952edd7c0e))
+
+
+### Bug Fixes
+
+* **data:** quote the paths in the processing script ([231ae01](https://github.com/EPFL-ENAC/alicelandings/commit/231ae01ae68305f6f1098278b3bf6a44a299b0cc))
+* **data:** stop the processing script at the first failure ([5078b10](https://github.com/EPFL-ENAC/alicelandings/commit/5078b10d2252603ae99bec13a4bce2ce6ea83eba))
+* **deps:** pin leaflet.pattern to a commit ([2fe5784](https://github.com/EPFL-ENAC/alicelandings/commit/2fe57849965631795daf6ad0fe094692bc7753e4))
+* **deps:** upgrade vulnerable dependencies ([001a242](https://github.com/EPFL-ENAC/alicelandings/commit/001a2427e62c5aa7c4cc9528f2ea0187c46c7200))
+* **docker:** pin base images, add security headers, disable directory listing ([aa6694b](https://github.com/EPFL-ENAC/alicelandings/commit/aa6694badf120787e395668080a5cd3204e6275e))
+* **docker:** upgrade the Alpine packages of the nginx image ([0efeef2](https://github.com/EPFL-ENAC/alicelandings/commit/0efeef27bb83cbd1e92666fb4d62df5980149cbe))
+* **frontend:** add a Content-Security-Policy to nginx ([ceeef80](https://github.com/EPFL-ENAC/alicelandings/commit/ceeef8015dfe95cb16b5fcecbea3049da396d9e8))
+* **frontend:** escape feature properties in map popups and labels ([b71bb10](https://github.com/EPFL-ENAC/alicelandings/commit/b71bb101010ed365c6582ede818d5e4eb676da45))
+* **frontend:** keep a text literal of an SLD filter as text ([4d57227](https://github.com/EPFL-ENAC/alicelandings/commit/4d57227f73c3f6a549f60074ca1de2f8a70e4114))
+* **frontend:** keep loading the other layers when one layer fails ([4d521d7](https://github.com/EPFL-ENAC/alicelandings/commit/4d521d77e349ca373ada919250b2bc50ccdb7bb4))
+* **frontend:** keep map items out of deep reactivity ([42c6c67](https://github.com/EPFL-ENAC/alicelandings/commit/42c6c67078d058cd480b6167e52500e4c8a0b8d8))
+
+
+### Performance Improvements
+
+* **frontend:** load the raster libraries at first use ([bbab934](https://github.com/EPFL-ENAC/alicelandings/commit/bbab934e5a76ce5ea57f21bdfee2b1dd19f41ae3))
+
 ## [1.0.1](https://github.com/EPFL-ENAC/alicelandings/compare/v1.0.0...v1.0.1) (2025-01-16)
 
 
