@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useAppStore } from "@/stores/app";
+import { mdiClose } from "@mdi/js";
 import { ref } from "vue";
 import { useDisplay } from "vuetify";
 
@@ -27,7 +28,7 @@ const mobileWarning = ref(useDisplay().xs.value);
         <v-btn
           variant="text"
           color="warning"
-          prepend-icon="mdi-close"
+          :prepend-icon="mdiClose"
           @click="mobileWarning = false"
         >
           Fermer

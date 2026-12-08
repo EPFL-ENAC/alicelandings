@@ -3,6 +3,7 @@ import WebMap from "@/components/WebMap.vue";
 import { tileLayerProps } from "@/utils/leaflet";
 import { randomColor } from "@/utils/vuetify";
 import { BaseLayer, FileMapItem, MapGroupItem, MapLayer } from "@/utils/webMap";
+import { mdiDelete, mdiFlipToFront } from "@mdi/js";
 import { computed, ref } from "vue";
 
 const center: [number, number] = [46.2107, 6.0946];
@@ -96,12 +97,12 @@ function deleteLayer(id: string): void {
           </v-list-item-subtitle>
           <template #append>
             <v-btn
-              icon="mdi-flip-to-front"
+              :icon="mdiFlipToFront"
               variant="text"
               @click="moveLayerToFront(item.id)"
             />
             <v-btn
-              icon="mdi-delete"
+              :icon="mdiDelete"
               variant="text"
               @click="deleteLayer(item.id)"
             />

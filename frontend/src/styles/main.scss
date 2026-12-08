@@ -164,7 +164,7 @@ $scrollbar-background-color: white;
     }
 
     .v-btn .v-icon,
-    .v-icon.mdi-square-outline {
+    .v-selection-control:not(.v-selection-control--dirty) .v-icon {
       color: rgba(0, 0, 0, 0.54);
     }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mdiClose } from "@mdi/js";
 import { onMounted, ref } from "vue";
 
 const props = withDefaults(
@@ -40,7 +41,7 @@ onMounted(() => {
         <v-btn v-if="buttonText" variant="text" @click="dialog = false">
           {{ buttonText }}
         </v-btn>
-        <v-btn v-else icon="mdi-close" variant="text" @click="dialog = false" />
+        <v-btn v-else :icon="mdiClose" variant="text" @click="dialog = false" />
       </v-card-actions>
     </v-card>
   </v-dialog>

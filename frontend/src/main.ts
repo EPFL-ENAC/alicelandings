@@ -4,7 +4,6 @@ import router from "@/router";
 import "@/styles/alice-font.scss";
 import "@/styles/main.scss";
 import "@fontsource/roboto";
-import "@mdi/font/css/materialdesignicons.min.css";
 import "leaflet/dist/leaflet.css";
 import { createPinia } from "pinia";
 import { createApp } from "vue";

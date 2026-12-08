@@ -1,9 +1,12 @@
 import { createVuetify } from "vuetify";
 import { md2 } from "vuetify/blueprints";
+import { aliases, mdi } from "vuetify/iconsets/mdi-svg";
 import "vuetify/styles";
 
 export default createVuetify({
   blueprint: md2,
+  // SVG icons: the bundle holds only the icons that the app imports.
+  icons: { defaultSet: "mdi", aliases, sets: { mdi } },
   theme: {
     defaultTheme: "light",
     themes: {

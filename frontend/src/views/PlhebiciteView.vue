@@ -20,6 +20,14 @@ import {
   TileMapItem,
   UrlMapItem,
 } from "@/utils/webMap";
+import {
+  mdiFullscreen,
+  mdiFullscreenExit,
+  mdiInformationOutline,
+  mdiMenu,
+  mdiSquare,
+  mdiSquareOutline,
+} from "@mdi/js";
 import { Feature } from "geojson";
 import L, {
   Bounds,
@@ -997,9 +1005,10 @@ interface HeatmapLayerItem {
         class="ml-3"
         @click="fullscreen = !fullscreen"
       >
-        <v-icon size="40">{{
-          fullscreen ? "mdi-fullscreen-exit" : "mdi-fullscreen"
-        }}</v-icon>
+        <v-icon
+          size="40"
+          :icon="fullscreen ? mdiFullscreenExit : mdiFullscreen"
+        />
       </v-btn>
       <v-btn
         icon
@@ -1008,7 +1017,7 @@ interface HeatmapLayerItem {
         class="ml-3"
         @click="appStore.toggleAppBar"
       >
-        <v-icon size="40">mdi-menu</v-icon>
+        <v-icon size="40" :icon="mdiMenu" />
       </v-btn>
     </div>
     <v-divider />
@@ -1044,9 +1053,9 @@ interface HeatmapLayerItem {
                 item-title="name"
                 item-value="id"
                 :item-props="getTreeviewItemProps"
-                false-icon="mdi-square-outline"
-                true-icon="mdi-square"
-                indeterminate-icon="mdi-square"
+                :false-icon="mdiSquareOutline"
+                :true-icon="mdiSquare"
+                :indeterminate-icon="mdiSquare"
                 return-object
                 selectable
                 select-strategy="classic"
@@ -2073,9 +2082,11 @@ interface HeatmapLayerItem {
                 class="d-inline-flex font-weight-bold"
               >
                 Cartographies affectives&nbsp;
-                <v-icon color="primary" size="small">
-                  mdi-information-outline
-                </v-icon>
+                <v-icon
+                  color="primary"
+                  size="small"
+                  :icon="mdiInformationOutline"
+                />
               </span>
             </template>
             <p class="text-justify">
@@ -2100,9 +2111,11 @@ interface HeatmapLayerItem {
                 class="d-inline-flex font-weight-bold"
               >
                 Atlas des paysages de mobilité&nbsp;
-                <v-icon color="primary" size="small">
-                  mdi-information-outline
-                </v-icon>
+                <v-icon
+                  color="primary"
+                  size="small"
+                  :icon="mdiInformationOutline"
+                />
               </span>
             </template>
             <p class="text-justify">
@@ -2127,9 +2140,11 @@ interface HeatmapLayerItem {
                 class="d-inline-flex font-weight-bold"
               >
                 Contexte et fonds de cartes&nbsp;
-                <v-icon color="primary" size="small">
-                  mdi-information-outline
-                </v-icon>
+                <v-icon
+                  color="primary"
+                  size="small"
+                  :icon="mdiInformationOutline"
+                />
               </span>
             </template>
             <p class="text-justify">
