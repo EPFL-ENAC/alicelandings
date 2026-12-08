@@ -19,6 +19,11 @@ jobs:
     secrets:
       token: ${{ secrets.CD_TOKEN }}
     with:
+      # A HIGH or CRITICAL Trivy finding in the image stops the deploy.
+      skip_vulnerability_scan: false
+      # The Dockerfile uses GIT_SHA to run its package upgrade on each commit.
+      build_args: |
+        GIT_SHA=${{ github.sha }}
       org: epfl-alice
       repo: alicelandings
       build_context: '["./frontend"]'

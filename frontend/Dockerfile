@@ -6,8 +6,10 @@ COPY ./ .
 RUN npm run build
 
 FROM nginx:1.31-alpine AS production-stage
-# The base image lags behind the Alpine security fixes. The Trivy scan in the
-# deploy workflow stops on a HIGH finding that has a fix.
+# Trivy stops the deploy on a HIGH or CRITICAL finding that has a fix. This
+# upgrade takes the fixes that the base image does not have yet.
+# GIT_SHA changes on each commit, so the upgrade never comes from the cache.
+ARG GIT_SHA=local
 RUN apk upgrade --no-cache
 RUN mkdir /app
 COPY nginx.conf /etc/nginx/nginx.conf
