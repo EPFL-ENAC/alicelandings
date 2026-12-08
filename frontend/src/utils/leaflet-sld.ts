@@ -207,10 +207,13 @@ function getNumberOrText(
   node: Node
 ): number | string | undefined {
   const text = getText(expression, node);
-  // Number() is never nullish, so a text literal becomes NaN here. Kept as it
-  // was: a fix changes which SLD rules match, and so how layers are drawn.
-  // eslint-disable-next-line no-constant-binary-expression
-  return text === undefined ? undefined : (Number(text) ?? text);
+  if (text === undefined) {
+    return undefined;
+  }
+  // A literal that is not a number stays text, so that a rule can compare it
+  // with a text property.
+  const number = Number(text);
+  return Number.isNaN(number) ? text : number;
 }
 
 function getPathOptions(ruleNode: Node): {

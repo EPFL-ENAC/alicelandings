@@ -76,7 +76,5 @@ Icons are SVG paths from `@mdi/js`. Import each icon by name, for example
 ### Known defects
 
 - The default Leaflet marker image returns 404 on `/playground`.
-- `Number(text) ?? text` in `src/utils/leaflet-sld.ts` never falls back to the
-  text.
 - A GeoTIFF without a projection code, such as the altitude model of this
   project, does not draw on `/playground`.
