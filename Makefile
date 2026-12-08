@@ -8,9 +8,10 @@ run:
 lint:
 	$(MAKE) -C frontend lint
 
-deploy:
-	docker-compose build --parallel --pull
-	docker-compose up --remove-orphans
+# Builds the production image and serves it on http://localhost:8080
+preview:
+	docker compose build --pull
+	docker compose up --remove-orphans
 
 process:
 	$(MAKE) -C data process
