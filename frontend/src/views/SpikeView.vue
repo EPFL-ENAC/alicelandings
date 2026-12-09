@@ -2,15 +2,13 @@
 // Issue #79 baseline: Leaflet 1.9 with the SVG or the canvas renderer.
 import {
   centerLatLng,
-  routeUrls,
+  loadRoutes,
   runBench,
   startResolution,
 } from "@/spike/bench";
 import { swisstopoCrs } from "@/utils/leaflet";
-import { FeatureCollection } from "geojson";
 import L from "leaflet";
 import "proj4leaflet";
-import { Proj4GeoJSONFeature } from "proj4leaflet";
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 
@@ -34,20 +32,9 @@ onMounted(async () => {
   const m = map;
 
   const start = performance.now();
-  const collections = await Promise.all(
-    routeUrls.map(async (url) => {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`${url}: ${response.status}`);
-      return (await response.json()) as FeatureCollection;
-    })
-  );
-  let shapes = 0;
+  const { collections, shapes } = await loadRoutes("WGS84");
   collections.forEach((json) => {
-    shapes += json.features.length;
-    // The files carry a `crs` member: proj4leaflet projects from EPSG:2056.
-    L.Proj.geoJson(json as unknown as Proj4GeoJSONFeature, {
-      style: { color: "#c00", weight: 2 },
-    }).addTo(m);
+    L.geoJSON(json, { style: { color: "#c00", weight: 2 } }).addTo(m);
   });
   const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
   await frame();
