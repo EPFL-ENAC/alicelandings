@@ -14,8 +14,7 @@ import {
   UrlMapItem,
   WmsMapItem,
 } from "@/utils/webMap";
-import type { IconOptions } from "leaflet";
-import { point } from "leaflet";
+import type { IconOptions, PointExpression } from "leaflet";
 import { escape, mapValues, omit } from "lodash";
 import Feature, { FeatureLike } from "ol/Feature";
 import GeoJSON from "ol/format/GeoJSON";
@@ -36,10 +35,6 @@ import Style from "ol/style/Style";
 import TileGrid from "ol/tilegrid/TileGrid";
 import { parseZip } from "shpjs";
 
-/**
- * Layer property: the Leaflet pane level of the layer. OpenLayers draws layer
- * by layer, Leaflet pane by pane, whatever the layer order.
- */
 // The look of a Leaflet path with default options (L.Path): a file with no
 // style file draws the same on both maps.
 const leafletDefault = [
@@ -55,6 +50,10 @@ const leafletDefault = [
 ];
 const leafletDefaultStyle = () => leafletDefault;
 
+/**
+ * Layer property: the Leaflet pane level of the layer. OpenLayers draws layer
+ * by layer, Leaflet pane by pane, whatever the layer order.
+ */
 export const LEVEL = "ol:level";
 /** Leaflet tile pane: tiles, WMS, GeoTIFF (georaster is a GridLayer). */
 export const TILE_LEVEL = 0;
@@ -65,8 +64,8 @@ export const MARKER_LEVEL = 2;
 
 /**
  * The OpenLayers layers of a map item. They do the same as `MapItem.getLayer`.
- * Each layer has its `LEVEL`. Popups: features get `POPUP_HTML` (and
- * `POPUP_ANCHOR` for icons); the map shows them.
+ * Each layer has its `LEVEL`. Popups: `popupHtmlOf` and `popupAnchorOf` give
+ * them for each feature; the map shows them.
  */
 export async function toOlLayer(
   item: MapItem,
@@ -115,7 +114,8 @@ async function toOlLayers(
       return [[TILE_LEVEL, await geoTiffLayer(item)]];
     case "application/zip":
     case "application/x-zip-compressed":
-      // shpjs gives WGS84 GeoJSON with no crs member.
+      // shpjs gives WGS84 GeoJSON with no crs member: one FeatureCollection,
+      // or an array of them when the zip holds more than one shapefile.
       return vectorLayer(
         item,
         await parseZip(await item.arrayBuffer()),
@@ -161,22 +161,34 @@ function tileLayer(item: TileMapItem, viewProjection: string): BaseLayer {
   });
 }
 
+/**
+ * The geometry name of the features read from files. A file property named
+ * "geometry" (the OpenLayers default) would replace the geometry; a random
+ * name cannot be written in a file on purpose.
+ */
+const GEOMETRY_NAME = `ol:geometry:${Math.random().toString(36).slice(2)}`;
+
 async function vectorLayer(
   item: MapItem,
   json: unknown,
   viewProjection: string
 ): Promise<[number, BaseLayer][]> {
-  // An explicit dataProjection wins over the crs member of the file.
-  const features = new GeoJSON().readFeatures(json, {
-    dataProjection: dataProjectionOf(json),
-    featureProjection: viewProjection,
-  });
+  const reader = new GeoJSON({ geometryName: GEOMETRY_NAME });
+  // As L.GeoJSON: an array of GeoJSON objects (shpjs) draws all of them.
+  const features = (Array.isArray(json) ? json : [json]).flatMap(
+    (collection: unknown) =>
+      // An explicit dataProjection wins over the crs member of the file.
+      reader.readFeatures(collection, {
+        dataProjection: dataProjectionOf(collection),
+        featureProjection: viewProjection,
+      })
+  );
   const popup = item.popup;
   const getIconOptions = item.getIconOptions;
   const format = new GeoJSON();
   for (const feature of features) {
     const type = feature.getGeometry()?.getType();
-    let popupAnchor: [number, number] | undefined = undefined;
+    const extras: FeatureExtras = {};
     // As pointToLayer in MapItem.getGeoJsonLayer: the icon wins over the SLD
     // point style. A feature style wins over the layer style in OpenLayers.
     if (getIconOptions && (type === "Point" || type === "MultiPoint")) {
@@ -187,27 +199,15 @@ async function vectorLayer(
       );
       // Not feature.setStyle: a feature style wins over the layer style, so
       // it would draw in both layers below.
-      feature.set(ICON_STYLE, iconStyle(options));
+      extras.iconStyle = iconStyle(options);
       // Leaflet Marker._getPopupAnchor: the popupAnchor of the icon.
-      const anchor = point(options.popupAnchor ?? [0, 0]);
-      popupAnchor = [anchor.x, anchor.y];
+      extras.popupAnchor = xy(options.popupAnchor ?? [0, 0]);
     }
-    if (popup) {
-      // Feature properties come from data files: escape them, so that only
-      // the markup written by a popup function reaches the DOM.
-      const properties: Record<string, string> = mapValues(
-        omit(feature.getProperties(), feature.getGeometryName()),
-        (value) => escape(value)
-      );
-      const text: string | undefined =
-        typeof popup === "string" ? properties[popup] : popup(properties);
-      if (text) {
-        feature.set(POPUP_HTML, text.replaceAll("\n", "<br>"));
-        if (popupAnchor) {
-          feature.set(POPUP_ANCHOR, popupAnchor);
-        }
-      }
-    }
+    extras.popupHtml = popupHtml(
+      popup,
+      omit(feature.getProperties(), feature.getGeometryName())
+    );
+    featureExtras.set(feature, extras);
   }
   const source = new VectorSource({ features });
   // As getPointToLayer(styleText, this.option?.pathOptions) in webMap.ts: the
@@ -218,8 +218,9 @@ async function vectorLayer(
   const style: OlStyleFunction | undefined =
     sld || getIconOptions
       ? (feature, resolution) =>
-          feature.get(ICON_STYLE) ??
-          (sld ?? leafletDefaultStyle)(feature, resolution)
+          (feature instanceof Feature
+            ? featureExtras.get(feature)?.iconStyle
+            : undefined) ?? (sld ?? leafletDefaultStyle)(feature, resolution)
       : undefined;
   if (!style) {
     return [
@@ -234,8 +235,61 @@ async function vectorLayer(
   ];
 }
 
-/** Feature property: the icon style of `getIconOptions`. */
-const ICON_STYLE = "ol:iconStyle";
+/**
+ * What the map needs for each feature of a file. Not in the feature
+ * properties: a data file can hold a property of any name.
+ */
+interface FeatureExtras {
+  /** The popup HTML, escaped and ready for `innerHTML`. */
+  popupHtml?: string;
+  /** Leaflet `popupAnchor` of the icon, in CSS pixels. */
+  popupAnchor?: [number, number];
+  /** The icon style of `getIconOptions`. */
+  iconStyle?: Style;
+}
+const featureExtras = new WeakMap<Feature, FeatureExtras>();
+
+/** The popup HTML of a feature, escaped and ready for `innerHTML`. */
+export function popupHtmlOf(feature: FeatureLike): string | undefined {
+  return feature instanceof Feature
+    ? featureExtras.get(feature)?.popupHtml
+    : undefined;
+}
+
+/** Leaflet `popupAnchor` of the icon of a feature, in CSS pixels. */
+export function popupAnchorOf(
+  feature: FeatureLike
+): [number, number] | undefined {
+  return feature instanceof Feature
+    ? featureExtras.get(feature)?.popupAnchor
+    : undefined;
+}
+
+/**
+ * The popup HTML of the feature properties (without geometry), as
+ * MapItem.getGeoJsonLayer makes it. Undefined without popup or text.
+ */
+export function popupHtml(
+  popup: MapItem["popup"],
+  properties: ReturnType<Feature["getProperties"]>
+): string | undefined {
+  if (!popup) {
+    return undefined;
+  }
+  // Feature properties come from data files: escape them, so that only
+  // the markup written by a popup function reaches the DOM.
+  const escaped: Record<string, string> = mapValues(properties, (value) =>
+    escape(value)
+  );
+  const text: string | undefined =
+    typeof popup === "string" ? escaped[popup] : popup(escaped);
+  return text ? text.replaceAll("\n", "<br>") : undefined;
+}
+
+/** Leaflet `point(p)` as [x, y], without loading Leaflet. */
+function xy(p: PointExpression): [number, number] {
+  return Array.isArray(p) ? [p[0], p[1]] : [p.x, p.y];
+}
 
 // The style function runs for each feature on each frame: one split per Style.
 const splitStyles = new WeakMap<Style, [Style | null, Style | null]>();
@@ -282,17 +336,19 @@ function stylePart(style: OlStyleFunction, part: 0 | 1): OlStyleFunction {
   };
 }
 
-/** Feature property: the popup HTML, escaped and ready for `innerHTML`. */
-export const POPUP_HTML = "ol:popupHtml";
-/** Feature property: Leaflet `popupAnchor` of the icon, in CSS pixels. */
-export const POPUP_ANCHOR = "ol:popupAnchor";
-
 // One Style for each icon: many features share a few icons.
 const iconStyles = new Map<string, Style>();
 
+function toPoint(p: PointExpression): { x: number; y: number } {
+  const [x, y] = xy(p);
+  return { x, y };
+}
+
 function iconStyle(options: IconOptions): Style {
-  const size = options.iconSize ? point(options.iconSize) : undefined;
-  const iconAnchor = options.iconAnchor ? point(options.iconAnchor) : undefined;
+  const size = options.iconSize ? toPoint(options.iconSize) : undefined;
+  const iconAnchor = options.iconAnchor
+    ? toPoint(options.iconAnchor)
+    : undefined;
   const key = JSON.stringify([options.iconUrl, size, iconAnchor]);
   let style = iconStyles.get(key);
   if (!style) {
