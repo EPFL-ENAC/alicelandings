@@ -2,9 +2,9 @@
 import ColorBox from "@/components/ColorBox.vue";
 import LegendItem from "@/components/LegendItem.vue";
 import LegendSource from "@/components/LegendSource.vue";
+import OlMap from "@/components/OlMap.vue";
 import SimpleDialog from "@/components/SimpleDialog.vue";
 import VimeoPlayer from "@/components/VimeoPlayer.vue";
-import WebMap from "@/components/WebMap.vue";
 import { Metadata } from "@/models/qgis";
 import { useAppStore } from "@/stores/app";
 import { TreeviewItem } from "@/utils/vuetify";
@@ -39,15 +39,10 @@ import {
 } from "@mdi/js";
 import { chain, random } from "lodash";
 import "proj4leaflet";
-import { defineAsyncComponent, onMounted, ref, shallowRef, watch } from "vue";
+import { onMounted, ref, shallowRef, watch } from "vue";
 
 const appStore = useAppStore();
-// ?map=ol shows the OpenLayers map, while both maps run side by side.
-const MapComponent =
-  new URLSearchParams(location.search).get("map") === "ol"
-    ? defineAsyncComponent(() => import("@/components/OlMap.vue"))
-    : WebMap;
-// What WebMap.vue and OlMap.vue both expose.
+// What OlMap.vue exposes.
 const webMap = ref<{
   deleteLayer(id: string): void;
   getLayers(): { id: string; zIndex: number }[];
@@ -645,8 +640,7 @@ watch(selectedTreeviewItems, async (value) => {
       </div>
       <v-divider vertical />
       <div class="flex-grow-1 d-flex flex-column">
-        <component
-          :is="MapComponent"
+        <ol-map
           ref="webMap"
           :center="center"
           :base-layers="baseLayers"

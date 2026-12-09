@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import WebMap from "@/components/WebMap.vue";
+import OlMap from "@/components/OlMap.vue";
 import { tileLayerProps } from "@/utils/leaflet";
 import { randomColor } from "@/utils/vuetify";
 import { BaseLayer, FileMapItem, MapGroupItem, MapLayer } from "@/utils/webMap";
 import { mdiDelete, mdiFlipToFront } from "@mdi/js";
-import { computed, defineAsyncComponent, ref } from "vue";
+import { computed, ref } from "vue";
 
 const center: [number, number] = [46.2107, 6.0946];
 const baseLayers: BaseLayer[] = [
@@ -15,12 +15,7 @@ const baseLayers: BaseLayer[] = [
   },
 ];
 
-// ?map=ol shows the OpenLayers map, as in PlhebiciteView.vue.
-const MapComponent =
-  new URLSearchParams(location.search).get("map") === "ol"
-    ? defineAsyncComponent(() => import("@/components/OlMap.vue"))
-    : WebMap;
-// What WebMap.vue and OlMap.vue both expose.
+// What OlMap.vue exposes.
 interface ListedLayer {
   id: string;
   name: string;
@@ -65,8 +60,7 @@ function deleteLayer(id: string): void {
   <v-row>
     <v-col cols="8">
       <v-responsive aspect-ratio="1">
-        <component
-          :is="MapComponent"
+        <ol-map
           ref="webMap"
           :base-layers="baseLayers"
           :center="center"
