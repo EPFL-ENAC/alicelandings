@@ -1,20 +1,27 @@
 import {
   dataProjectionOf,
+  registerProjections,
   swissOrigin,
   swissResolutions,
   tileGridOf,
 } from "@/utils/ol/projection";
 import { getOlStyle } from "@/utils/ol/sld";
 import {
+  FileMapItem,
   HeatmapMapItem,
   MapItem,
   TileMapItem,
+  UrlMapItem,
   WmsMapItem,
 } from "@/utils/webMap";
+import Feature from "ol/Feature";
 import GeoJSON from "ol/format/GeoJSON";
+import Point from "ol/geom/Point";
 import type BaseLayer from "ol/layer/Base";
+import Heatmap from "ol/layer/Heatmap";
 import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
+import { transform } from "ol/proj";
 import TileWMS from "ol/source/TileWMS";
 import VectorSource from "ol/source/Vector";
 import XYZ from "ol/source/XYZ";
@@ -53,11 +60,11 @@ export async function toOlLayer(
     });
   }
   if (item instanceof HeatmapMapItem) {
-    throw new Error("not migrated yet: heatmap");
+    return heatmapLayer(item, viewProjection);
   }
   switch (item.mimeType) {
     case "image/tiff":
-      throw new Error("not migrated yet: geotiff");
+      return geoTiffLayer(item);
     case "application/zip":
     case "application/x-zip-compressed":
       // shpjs gives WGS84 GeoJSON with no crs member.
@@ -119,5 +126,101 @@ async function vectorLayer(
   return new VectorLayer({
     source: new VectorSource({ features }),
     style: getOlStyle(await item.style()),
+  });
+}
+
+async function heatmapLayer(
+  item: HeatmapMapItem,
+  viewProjection: string
+): Promise<BaseLayer> {
+  const json = await item.json<{
+    features: { properties?: Record<string, unknown> | null }[];
+  }>();
+  const features = json.features.flatMap(({ properties }) => {
+    // Leaflet reads [lat, lng] with +value: Number does the same.
+    const lat = Number(properties?.[item.latitude]);
+    const lng = Number(properties?.[item.longitude]);
+    if (!properties || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return [];
+    }
+    return [
+      new Feature(
+        new Point(transform([lng, lat], "EPSG:4326", viewProjection))
+      ),
+    ];
+  });
+  const o = item.options ?? {};
+  return new Heatmap({
+    source: new VectorSource({ features }),
+    // Both libraries stamp a disc of half-size radius + blur (simpleheat
+    // `this._r = t + i`, ol `vec2(radius + blur) * 2.`), so the same numbers
+    // give the same reach. ponytail: the fall-off differs (canvas shadowBlur,
+    // a gaussian, against a smoothstep ramp); no exact conversion exists.
+    // The defaults are Leaflet's (simpleheat defaultRadius 25, blur `i||15`),
+    // as ol's default radius is 8.
+    radius: o.radius || 25,
+    blur: o.blur || 15,
+    // ponytail: ol spaces the colors evenly; the Leaflet stop positions are
+    // lost. Without a gradient both use blue, cyan, lime, yellow, red.
+    gradient: o.gradient
+      ? Object.entries(o.gradient)
+          .sort(([a], [b]) => Number(a) - Number(b))
+          .map(([, color]) => color)
+      : undefined,
+    // Leaflet gives each point an intensity of 5, clipped to max (default 1),
+    // and draws it with alpha intensity / max. ponytail: the zoom fade of
+    // leaflet.heat (maxZoom) and minOpacity have no ol option.
+    weight: Math.min(5 / (o.max || 1), 1),
+  });
+}
+
+async function geoTiffLayer(item: MapItem): Promise<BaseLayer> {
+  registerProjections();
+  const color = item.color;
+  // ol only knows the statistics written in the file (else the range of the
+  // data type), so the band minimum and maximum come from georaster, as in
+  // MapItem.getLayer.
+  const [georaster, { default: GeoTIFF }, { default: WebGLTileLayer }] =
+    await Promise.all([
+      item.geoRaster(),
+      // Large (geotiff decoders, WebGL tiles): loaded at first use.
+      import("ol/source/GeoTIFF"),
+      import("ol/layer/WebGLTile"),
+    ]);
+  const min = georaster.mins[0];
+  const max = georaster.maxs[0];
+  const nodata = color && min === 0 ? 0 : georaster.noDataValue;
+  return new WebGLTileLayer({
+    source: new GeoTIFF({
+      sources: [
+        {
+          ...(item instanceof UrlMapItem
+            ? { url: item.url }
+            : item instanceof FileMapItem
+              ? { blob: item.file }
+              : {}),
+          bands: [1],
+          min,
+          max,
+          nodata: nodata ?? undefined,
+        },
+      ],
+      projection: `EPSG:${georaster.projection}`,
+    }),
+    // Values are normalized from min to max, so 0 to 1 here. Without a color,
+    // ol draws the band in gray, as georaster-layer-for-leaflet does.
+    style: color
+      ? {
+          color: [
+            "interpolate",
+            ["linear"],
+            ["band", 1],
+            0,
+            color.lighten5,
+            1,
+            color.darken4,
+          ],
+        }
+      : undefined,
   });
 }
