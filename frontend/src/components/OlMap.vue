@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Dem, openDem } from "@/utils/ol/altitude";
-import { POPUP_ANCHOR, POPUP_HTML, toOlLayer } from "@/utils/ol/layers";
+import { LEVEL, POPUP_ANCHOR, POPUP_HTML, toOlLayer } from "@/utils/ol/layers";
 import { registerProjections, swissResolutions } from "@/utils/ol/projection";
 import { BaseLayer, MapGroupItem, TileMapItem } from "@/utils/webMap";
 import { CRS } from "leaflet";
@@ -101,11 +101,13 @@ if (baseLayer?.url) {
     new TileMapItem(baseLayer.url, baseLayer.options, undefined),
     projection
   )
-    .then((layer) => {
-      // Below every item, as the Leaflet tile pane is.
-      layer.setZIndex(Number.MIN_SAFE_INTEGER);
-      olMap?.addLayer(layer);
-    })
+    .then((layers) =>
+      layers.forEach((layer) => {
+        // Below every item, as the Leaflet tile pane is.
+        layer.setZIndex(Number.MIN_SAFE_INTEGER);
+        olMap?.addLayer(layer);
+      })
+    )
     .catch((error) => console.error(baseLayer.name, error));
 }
 
@@ -265,11 +267,9 @@ watch(
       .filter((item) => oldIds.has(item.id))
       .forEach((item) => {
         const layer = getLayer(item.id)[0];
-        layer.layerGroup.setZIndex(item.zIndex);
+        setZIndex(layer.layerGroup, item.zIndex);
         layer.zIndex = item.zIndex;
       });
-    // Children take the zIndex of their group (ol/layer/Group.js), so no
-    // reordering is needed after load.
     const newLayers = items
       .filter((item) => !oldIds.has(item.id))
       .map((item) => {
@@ -285,7 +285,10 @@ watch(
           item.children.map((child) =>
             // T4: heat map and GeoTIFF throw "not migrated yet".
             toOlLayer(child, projection)
-              .then((layer) => layerGroup.getLayers().push(layer))
+              .then((children) => {
+                layerGroup.getLayers().extend(children);
+                setZIndex(layerGroup, layerGroup.getZIndex() ?? 0);
+              })
               // One layer that fails to load must not stop the other layers.
               .catch((error) => console.error(item.id, error))
           )
@@ -303,8 +306,24 @@ watch(
 function moveLayerToFront(id: string): void {
   const [layer, index] = getLayer(id);
   const top = Math.max(...layers.map((l) => l.layerGroup.getZIndex() ?? 0));
-  layer.layerGroup.setZIndex(top + 1);
+  setZIndex(layer.layerGroup, top + 1);
   layers.unshift(...layers.splice(index, 1));
+}
+
+// Leaflet draws pane by pane (tiles, then shapes, then icons and labels),
+// whatever the layer order. A child zIndex is absolute: the group zIndex only
+// fills a child zIndex left undefined (ol/layer/Group.js getLayerStatesArray),
+// and the map sorts all layer states by zIndex (ol/renderer/Composite.js). So
+// each child gets its level first, then the zIndex of its group.
+const LEVEL_SPAN = 1e9;
+
+function setZIndex(layerGroup: LayerGroup, zIndex: number): void {
+  layerGroup.setZIndex(zIndex);
+  layerGroup
+    .getLayers()
+    .forEach((child) =>
+      child.setZIndex((child.get(LEVEL) ?? 0) * LEVEL_SPAN + zIndex)
+    );
 }
 
 function deleteLayer(id: string): void {
@@ -341,15 +360,45 @@ function getLayers(): OlMapLayer[] {
   left: 0.5em;
   bottom: 0.5em;
   pointer-events: none;
+  // As .leaflet-container in leaflet.css.
+  font-family: "Helvetica Neue", Arial, Helvetica, sans-serif;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  // No color: it inherits the page color, as the Leaflet control does.
 }
 .ol-map {
   height: 100%;
   cursor: crosshair;
 
   // Same places as the Leaflet controls.
+  // As .leaflet-touch .leaflet-bar in leaflet.css, with the WebMap.vue
+  // overrides (border-width 1px, primary color, no radius).
   :deep(.ol-zoom) {
     left: auto;
-    right: 0.5em;
+    right: 10px;
+    top: 10px;
+    padding: 0;
+    background: none;
+    border: 1px solid rgb(var(--v-theme-primary));
+    border-radius: 0;
+
+    button {
+      margin: 0;
+      width: 30px;
+      height: 30px;
+      line-height: 30px;
+      background-color: #fff;
+      color: black;
+      border-radius: 0;
+      font:
+        bold 22px "Lucida Console",
+        Monaco,
+        monospace;
+      text-indent: 1px;
+    }
+    button + button {
+      border-top: 1px solid rgb(var(--v-theme-primary));
+    }
   }
   :deep(.ol-scale-line) {
     left: auto;
