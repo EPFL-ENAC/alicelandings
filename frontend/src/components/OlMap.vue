@@ -2,8 +2,8 @@
 import { Dem, openDem } from "@/utils/ol/altitude";
 import {
   LEVEL,
-  POPUP_ANCHOR,
-  POPUP_HTML,
+  popupAnchorOf,
+  popupHtmlOf,
   setHeatmapZoom,
   toOlLayer,
 } from "@/utils/ol/layers";
@@ -242,7 +242,7 @@ olMap?.on("pointermove", (event) => {
   const features = event.map.getFeaturesAtPixel(event.pixel, {
     hitTolerance: 3,
   });
-  showPopup(features.find((feature) => feature.get(POPUP_HTML)));
+  showPopup(features.find((feature) => popupHtmlOf(feature)));
   // As .leaflet-interactive: a hand over every shape, icon and label.
   if (target.value) {
     target.value.style.cursor = features.length ? "pointer" : "";
@@ -254,15 +254,16 @@ function showPopup(feature: FeatureLike | undefined): void {
     return;
   }
   popupFeature = feature;
+  const html = feature && popupHtmlOf(feature);
   const position = feature && popupPosition(feature.getGeometry());
-  if (!feature || !position) {
+  if (!feature || !html || !position) {
     popup.setPosition(undefined);
     return;
   }
   // innerHTML on purpose: a popup function returns markup. Safe only because
   // toOlLayer escapes every feature property before the popup sees it.
-  popupElement.innerHTML = feature.get(POPUP_HTML);
-  const [x, y] = feature.get(POPUP_ANCHOR) ?? [0, 0];
+  popupElement.innerHTML = html;
+  const [x, y] = popupAnchorOf(feature) ?? [0, 0];
   // Leaflet DivOverlay._updatePosition: the popup bottom is at the anchor
   // plus popupAnchor plus the Popup offset [0, 7]; its 20px margin-bottom
   // holds the tip.

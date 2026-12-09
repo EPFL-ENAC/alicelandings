@@ -168,17 +168,15 @@ export function getOlStyle(
       rule.style = toStyle(rule.options);
     }
   }
-  // Points: built on the first point feature only, because getPointToLayer
-  // was only called for layers with points.
-  let point: PointStyle | null | undefined = undefined;
+  // Points: built now, as webMap.ts calls getPointToLayer whenever the layer
+  // has a style. A bad PointSymbolizer then throws here, at load, and only
+  // this layer fails; in the style function it would stop the whole map.
+  const point = getPointStyle(doc, pointOptions);
   return (feature) => {
     const properties = feature.getProperties();
     const rule = rules.find((rule) => matches(rule, properties));
     const type = feature.getGeometry()?.getType();
     if (type === "Point" || type === "MultiPoint") {
-      if (point === undefined) {
-        point = getPointStyle(doc, pointOptions) ?? null;
-      }
       return point?.(rule, properties);
     }
     return rule?.style;
