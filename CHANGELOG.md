@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/EPFL-ENAC/alicelandings/compare/v1.1.0...v1.1.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **frontend:** add rel to the links that open a new tab ([58c0698](https://github.com/EPFL-ENAC/alicelandings/commit/58c0698d5e112412c9857ce1fd89fab1a363279c))
+
 ## [1.1.0](https://github.com/EPFL-ENAC/alicelandings/compare/v1.0.2...v1.1.0) (2026-12-08)
 
 
