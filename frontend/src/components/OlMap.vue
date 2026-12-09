@@ -8,7 +8,7 @@ import type { FeatureLike } from "ol/Feature";
 import OlMap from "ol/Map";
 import Overlay from "ol/Overlay";
 import View from "ol/View";
-import { defaults as defaultControls, ScaleLine } from "ol/control";
+import { Control, defaults as defaultControls, ScaleLine } from "ol/control";
 import type { Coordinate } from "ol/coordinate";
 import {
   LineString,
@@ -21,7 +21,15 @@ import {
 import LayerGroup from "ol/layer/Group";
 import "ol/ol.css";
 import { fromLonLat, toLonLat, transform } from "ol/proj";
-import { onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
+import {
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowReactive,
+  useTemplateRef,
+  watch,
+} from "vue";
 
 const props = withDefaults(
   defineProps<{
@@ -64,7 +72,10 @@ const coordinates = useTemplateRef<HTMLDivElement>("coordinates");
 const loading = ref<boolean>(false);
 // Plain variables: a reactive proxy around an OpenLayers object breaks it.
 let olMap: OlMap | undefined = undefined;
-const layers: OlMapLayer[] = [];
+// Shallow: the layer list is reactive (the playground lists it, as the
+// WebMap.vue ref), the OpenLayers objects in it stay plain.
+const layers = shallowReactive<OlMapLayer[]>([]);
+const printing = ref<boolean>(false);
 // In the order of props.dems; null when the DEM failed to open.
 let openedDems: Promise<Dem | null>[] = [];
 // Each pointer event takes a new number, so a slow altitude lookup can tell
@@ -86,15 +97,55 @@ olMap = new OlMap({
     resolutions: swiss ? swissResolutions : undefined,
     zoom: props.zoom,
     minZoom: props.minZoom,
-    maxZoom: props.maxZoom,
+    // Leaflet takes the largest maxZoom of its layers when the map has none
+    // (Map.getMaxZoom): the base layer here. Else OpenLayers goes to 28.
+    maxZoom: props.maxZoom ?? baseLayer?.options?.maxZoom,
     // Leaflet snaps to whole zoom levels (zoomSnap 1).
     constrainResolution: true,
   }),
-  // T6: print control (printable prop).
   controls: defaultControls({ rotate: false }).extend([
     new ScaleLine({ units: "metric" }),
+    ...(props.printable ? [printControl()] : []),
   ]),
 });
+
+/**
+ * One button that prints the current view, at the corner of the Leaflet
+ * browserPrint control. ponytail: no page format modes (portrait, landscape,
+ * custom) as in leaflet.browser.print; the browser print dialog has them.
+ */
+function printControl(): Control {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.title = "Print map";
+  button.setAttribute("aria-label", "Print map");
+  // U+2399 PRINT SCREEN SYMBOL.
+  button.textContent = "\u2399";
+  button.addEventListener("click", printMap);
+  const element = document.createElement("div");
+  element.className = "ol-print ol-unselectable ol-control";
+  element.append(button);
+  return new Control({ element });
+}
+
+/**
+ * The map fills the window (class ol-map-printing), the print rule hides the
+ * rest of the page, then the browser print dialog opens. ponytail: WebGL
+ * layers (heat map, GeoTIFF) print only if the browser keeps their canvas.
+ */
+async function printMap(): Promise<void> {
+  printing.value = true;
+  document.documentElement.classList.add("ol-map-printing");
+  await nextTick();
+  olMap?.updateSize();
+  olMap?.renderSync();
+  // Blocks until the dialog closes.
+  window.print();
+  document.documentElement.classList.remove("ol-map-printing");
+  printing.value = false;
+  await nextTick();
+  olMap?.updateSize();
+}
 // ponytail: no layer switcher, add one when there is more than one base layer.
 if (baseLayer?.url) {
   toOlLayer(
@@ -346,7 +397,11 @@ function getLayers(): OlMapLayer[] {
 </script>
 
 <template>
-  <div class="full-height" style="min-height: 200px; position: relative">
+  <div
+    class="full-height"
+    :class="{ 'ol-map-print-target': printing }"
+    style="min-height: 200px; position: relative"
+  >
     <v-progress-linear :active="loading" indeterminate />
     <div ref="target" class="ol-map" />
     <div ref="coordinates" class="coordinates" />
@@ -400,6 +455,10 @@ function getLayers(): OlMapLayer[] {
       border-top: 1px solid rgb(var(--v-theme-primary));
     }
   }
+  :deep(.ol-print) {
+    top: 10px;
+    left: 10px;
+  }
   :deep(.ol-scale-line) {
     left: auto;
     right: 0.5em;
@@ -440,6 +499,28 @@ function getLayers(): OlMapLayer[] {
       transform: rotate(45deg);
       z-index: -1;
     }
+  }
+}
+</style>
+
+<style lang="scss">
+// Not scoped: the print rule hides the page around the map.
+.ol-map-printing .ol-map-print-target {
+  position: fixed !important;
+  inset: 0;
+  z-index: 10000;
+  background: white;
+}
+@media print {
+  .ol-map-printing body * {
+    visibility: hidden;
+  }
+  .ol-map-printing .ol-map-print-target,
+  .ol-map-printing .ol-map-print-target * {
+    visibility: visible;
+  }
+  .ol-map-printing .ol-map-print-target .ol-control {
+    display: none;
   }
 }
 </style>
