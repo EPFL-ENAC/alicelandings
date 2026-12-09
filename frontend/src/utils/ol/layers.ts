@@ -28,8 +28,11 @@ import { transform } from "ol/proj";
 import TileWMS from "ol/source/TileWMS";
 import VectorSource from "ol/source/Vector";
 import XYZ from "ol/source/XYZ";
+import CircleStyle from "ol/style/Circle";
+import Fill from "ol/style/Fill";
 import Icon from "ol/style/Icon";
-import Style, { createDefaultStyle } from "ol/style/Style";
+import Stroke from "ol/style/Stroke";
+import Style from "ol/style/Style";
 import TileGrid from "ol/tilegrid/TileGrid";
 import { parseZip } from "shpjs";
 
@@ -37,6 +40,21 @@ import { parseZip } from "shpjs";
  * Layer property: the Leaflet pane level of the layer. OpenLayers draws layer
  * by layer, Leaflet pane by pane, whatever the layer order.
  */
+// The look of a Leaflet path with default options (L.Path): a file with no
+// style file draws the same on both maps.
+const leafletDefault = [
+  new Style({
+    stroke: new Stroke({ color: "#3388ff", width: 3 }),
+    fill: new Fill({ color: "rgba(51, 136, 255, 0.2)" }),
+    image: new CircleStyle({
+      radius: 10,
+      stroke: new Stroke({ color: "#3388ff", width: 3 }),
+      fill: new Fill({ color: "rgba(51, 136, 255, 0.2)" }),
+    }),
+  }),
+];
+const leafletDefaultStyle = () => leafletDefault;
+
 export const LEVEL = "ol:level";
 /** Leaflet tile pane: tiles, WMS, GeoTIFF (georaster is a GridLayer). */
 export const TILE_LEVEL = 0;
@@ -193,15 +211,17 @@ async function vectorLayer(
   }
   const source = new VectorSource({ features });
   const sld = getOlStyle(await item.style());
-  // Without SLD, OpenLayers draws its default style (Leaflet: its default).
+  // Without SLD, a shape gets the default look of a Leaflet path.
   const style: OlStyleFunction | undefined =
     sld || getIconOptions
       ? (feature, resolution) =>
           feature.get(ICON_STYLE) ??
-          (sld ?? createDefaultStyle)(feature, resolution)
+          (sld ?? leafletDefaultStyle)(feature, resolution)
       : undefined;
   if (!style) {
-    return [[OVERLAY_LEVEL, new VectorLayer({ source })]];
+    return [
+      [OVERLAY_LEVEL, new VectorLayer({ source, style: leafletDefault })],
+    ];
   }
   // One source, two layers: shapes in the overlay pane, icons and labels in
   // the marker pane. Both layers hit the same features, so popups still work.
