@@ -64,7 +64,7 @@ const props = withDefaults(
 );
 defineExpose({ deleteLayer, getLayers, moveLayerToFront });
 
-/** Same public fields as `MapLayer` in utils/webMap.ts, which needs a Leaflet LayerGroup. */
+/** A map item on the map: its id, its name and its layer group. */
 interface OlMapLayer {
   id: string;
   name: string;
@@ -79,8 +79,8 @@ const coordinates = useTemplateRef<HTMLDivElement>("coordinates");
 const loading = ref<boolean>(false);
 // Plain variables: a reactive proxy around an OpenLayers object breaks it.
 let olMap: OlMap | undefined = undefined;
-// Shallow: the layer list is reactive (the playground lists it, as the
-// WebMap.vue ref), the OpenLayers objects in it stay plain.
+// Shallow: the layer list is reactive (the playground lists it), the
+// OpenLayers objects in it stay plain.
 const layers = shallowReactive<OlMapLayer[]>([]);
 const printing = ref<boolean>(false);
 // In the order of props.dems; null when the DEM failed to open.
@@ -94,7 +94,7 @@ const baseLayer =
 const swiss = (baseLayer?.crs ?? props.defaultCrs).code === "EPSG:2056";
 const projection = swiss ? "EPSG:2056" : "EPSG:3857";
 
-// The props are read once, as WebMap.vue does.
+// The props are read once, as the former Leaflet map did.
 const minZoom = props.minZoom ?? 0;
 // Leaflet takes the largest maxZoom of its layers when the map has none
 // (Map.getMaxZoom): the base layer here. Else OpenLayers goes to 28.
@@ -264,7 +264,7 @@ olMap?.getViewport()?.addEventListener("pointerleave", (event) => {
 });
 
 // The popup of the feature under the pointer: Leaflet opens it on mouseover
-// and closes it on mouseout (MapItem.getGeoJsonLayer), with autoPan false.
+// and closes it on mouseout (the former Leaflet map), with autoPan false.
 // A touch screen has no hover: a tap (singleclick) opens it too.
 const popupElement = document.createElement("div");
 popupElement.className = "ol-popup";
@@ -528,8 +528,8 @@ function getLayers(): OlMapLayer[] {
   cursor: crosshair;
 
   // Same places as the Leaflet controls.
-  // As .leaflet-touch .leaflet-bar in leaflet.css, with the WebMap.vue
-  // overrides (border-width 1px, primary color, no radius).
+  // As .leaflet-touch .leaflet-bar in leaflet.css, with the overrides of the
+  // former Leaflet map (border-width 1px, primary color, no radius).
   :deep(.ol-zoom) {
     left: auto;
     right: 10px;
@@ -567,8 +567,9 @@ function getLayers(): OlMapLayer[] {
     bottom: 2.5em;
   }
 
-  // As the Leaflet popup with the WebMap.vue overrides: square box, primary
-  // border, no shadow, no tip, 12px around a justified text of 301px at most.
+  // As the Leaflet popup with the overrides of the former Leaflet map: square
+  // box, primary border, no shadow, no tip, 12px around a justified text of
+  // 301px at most.
   :deep(.ol-popup) {
     box-sizing: content-box;
     margin-bottom: 20px;
