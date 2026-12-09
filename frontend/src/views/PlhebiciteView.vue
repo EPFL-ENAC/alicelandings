@@ -681,7 +681,7 @@ watch(selectedTreeviewItems, async (value) => {
           <div class="flex-even legend">
             <div class="ma-3">
               <template v-if="selectedCategoryId === 'mapping'">
-                <h4>Description</h4>
+                <h4 aria-level="3">Description</h4>
                 <p>
                   Ces cartes tentent de dessiner les engagements affectifs des
                   citoyens avec leur environnement quotidien, en mettant en
@@ -695,7 +695,7 @@ watch(selectedTreeviewItems, async (value) => {
                 </p>
               </template>
               <template v-if="selectedCategoryId === 'atlas'">
-                <h4>Description de la thématique</h4>
+                <h4 aria-level="3">Description de la thématique</h4>
                 <template
                   v-if="
                     lastSelectedLayerId.startsWith(
@@ -901,7 +901,7 @@ watch(selectedTreeviewItems, async (value) => {
           <div class="flex-even legend">
             <div class="ma-3">
               <template v-if="selectedCategoryId === 'mapping'">
-                <h4>Légende</h4>
+                <h4 aria-level="3">Légende</h4>
                 <legend-item image-src="img/legends/voices.png">
                   <span class="font-weight-bold">Voix. </span>Recueille des
                   fragments de récits tout au long du parcours effectué, parlant
@@ -929,7 +929,7 @@ watch(selectedTreeviewItems, async (value) => {
                 </legend-item>
               </template>
               <template v-if="selectedCategoryId === 'atlas'">
-                <h4>Légende du cadre</h4>
+                <h4 aria-level="3">Légende du cadre</h4>
                 <template
                   v-if="
                     lastSelectedLayerId.startsWith(
@@ -1281,7 +1281,7 @@ watch(selectedTreeviewItems, async (value) => {
                 </template>
               </template>
               <template v-if="selectedCategoryId === 'environment'">
-                <h4>Description</h4>
+                <h4 aria-level="3">Description</h4>
                 <template
                   v-if="
                     lastSelectedLayerId.startsWith(
