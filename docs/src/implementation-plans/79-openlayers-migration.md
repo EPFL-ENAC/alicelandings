@@ -24,8 +24,8 @@ The trials in `79-map-library.md` led to the decision for OpenLayers. This plan 
 | T2 | Projections, and one function that makes an OpenLayers layer from a map item: GeoJSON, zipped shapefile, tile pyramid, standard tiles, WMS | `frontend/src/utils/ol/projection.ts`, `frontend/src/utils/ol/layers.ts` | Done |
 | T3 | `OlMap.vue` with the props and the exposed functions of `WebMap.vue`, and the `?map=ol` switch | `frontend/src/components/OlMap.vue`, `frontend/src/views/PlhebiciteView.vue` | Done |
 | T4 | Heat map layer, GeoTIFF layer, altitude at the pointer position | `frontend/src/utils/ol/layers.ts`, `frontend/src/components/OlMap.vue` | Done |
-| T5 | Popups, tooltips and marker icons, with escaped feature values | `frontend/src/utils/ol/layers.ts`, `frontend/src/components/OlMap.vue` | Open |
-| T6 | Print, and the file upload of `/playground` | `frontend/src/components/OlMap.vue`, `frontend/src/components/ControlWebMap.vue` | Open |
+| T5 | Popups, tooltips and marker icons, with escaped feature values | `frontend/src/utils/ol/layers.ts`, `frontend/src/components/OlMap.vue` | Done |
+| T6 | Print, and the file upload of `/playground` | `frontend/src/components/OlMap.vue`, `frontend/src/components/ControlWebMap.vue` | Done |
 | T7 | Comparison of each chapter with version 1.1.1, and the Content-Security-Policy on the nginx image | none | Open |
 | T8 | Remove Leaflet, its plugins, `georaster`, `geoblaze`, the `worker-loader` override and the trial routes. Make `plhebiciteData.ts` free of Leaflet types | many | Open |
 
@@ -33,22 +33,32 @@ T1 and T2 own different files and run at the same time. T3 needs both.
 
 ## State on 2026-12-09
 
-Seen in a browser, on the production build of the work branch, with interview 01 selected on both maps:
+The reference is `alicelandings-dev.epfl.ch`, which runs the Leaflet map of version 1.1.1. The new map is the production build of the work branch with `?map=ol`. Each layer of the three chapters was selected alone on both maps, in a window of 1280 by 900 pixels, and the two pictures of the map area were compared.
 
-- Same position and scale. The tile pyramid, the dashed context lines, the dotted fills, the place labels and the callout lines match.
-- The coordinates display shows the same position. The altitude is 389 m on the new map and 391 m on the Leaflet map, at the same point. The cause is not known yet.
-- The DEM file answers range requests (HTTP 206), so the new map reads single pixels and does not download the file.
+Seen in a browser:
+
+- The 15 interviews: same position, scale, image pyramids, lines, dotted and striped fills, labels, cross icons and dots. Between 0.3% and 5.8% of the pixels differ, mostly at edges.
+- The 14 layers of the two other chapters draw with no console error. The national map and the air photo of swisstopo are the same to the pixel.
+- A popup opens next to a voice point on hover and closes on leave. Its box has the same size as on the reference, 1 pixel apart in position.
+- The heat map has the strength of the Leaflet one at the start zoom.
+- The coordinates display shows the same position. The DEM file answers range requests (HTTP 206), so the new map reads single pixels.
+- `/playground` with `?map=ol`: an uploaded GeoJSON file shows at the same place and in the layer list.
 
 Open differences:
 
-- Voice points show as blue circles. The Leaflet map shows "+" icons and black dots. Ticket T5.
-- Two place labels are cut ("MARCHÉS", "FERME"). Probably the order of the layers or label overlap.
-- The zoom buttons and the coordinates display do not have the style of the Leaflet ones.
-- Not seen yet: heat map, GeoTIFF layer, hatch stripes, the two other chapters, `/playground`.
+- The image of "Mémoire et temporalités plurielles" is 1 pixel lower on the new map (2.5 m at the start zoom). The other image layers are not shifted.
+- The altitude is 389 m on the new map and 391 m on the reference at the same point. The cause is not known.
+- The heat map does not sum the points of one grid cell as `leaflet.heat` does, and it ignores `minOpacity`.
+- Print has one mode, "print the current view". The Leaflet plugin had portrait, landscape and custom modes.
+- The pixel share is a weak measure for detailed images, because the two libraries resample images differently.
+
+Not seen yet: the GeoTIFF layer, the print result, popups on atlas shapes, other zoom levels, a window of 360 pixels.
 
 Notes for the last ticket:
 
 - The GeoTIFF layer reads the minimum and the maximum through `georaster`. Read them with `geotiff` to remove `georaster`.
+- The new map loads as a separate chunk during the trial, so the page shifts once (Lighthouse layout shift 0.129 against 0.019). Import it directly when it is the only map.
+- `layers.ts` reads the protected field `option` of `MapItem` with a bracket access. Make the field public.
 - The seven defects that T1 found in `leaflet-sld.ts` are copied into `utils/ol/sld.ts` on purpose. Open an issue for them after the migration.
 
 ## Known facts from the trials
