@@ -515,7 +515,13 @@ function getLayers(): OlMapLayer[] {
     style="min-height: 200px; position: relative"
   >
     <v-progress-linear :active="loading" indeterminate />
-    <div ref="target" class="ol-map" />
+    <div
+      ref="target"
+      class="ol-map"
+      tabindex="0"
+      role="region"
+      aria-label="Carte"
+    />
     <div ref="coordinates" class="coordinates" />
   </div>
 </template>

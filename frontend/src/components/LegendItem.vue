@@ -17,6 +17,7 @@ const props = withDefaults(
     <v-img
       class="flex-grow-0 my-1 mr-1"
       :src="props.imageSrc"
+      alt=""
       :width="props.size"
       :height="props.size"
     />
