@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Dem, openDem } from "@/utils/ol/altitude";
 import { toOlLayer } from "@/utils/ol/layers";
 import { registerProjections, swissResolutions } from "@/utils/ol/projection";
 import { BaseLayer, MapGroupItem, TileMapItem } from "@/utils/webMap";
@@ -8,7 +9,7 @@ import View from "ol/View";
 import { defaults as defaultControls, ScaleLine } from "ol/control";
 import LayerGroup from "ol/layer/Group";
 import "ol/ol.css";
-import { fromLonLat } from "ol/proj";
+import { fromLonLat, toLonLat, transform } from "ol/proj";
 import { onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
 
 const props = withDefaults(
@@ -48,10 +49,16 @@ interface OlMapLayer {
 registerProjections();
 
 const target = useTemplateRef<HTMLDivElement>("target");
+const coordinates = useTemplateRef<HTMLDivElement>("coordinates");
 const loading = ref<boolean>(false);
 // Plain variables: a reactive proxy around an OpenLayers object breaks it.
 let olMap: OlMap | undefined = undefined;
 const layers: OlMapLayer[] = [];
+// In the order of props.dems; null when the DEM failed to open.
+let openedDems: Promise<Dem | null>[] = [];
+// Each pointer event takes a new number, so a slow altitude lookup can tell
+// that it is stale.
+let pointermoveId = 0;
 
 const baseLayer =
   props.baseLayers.find((layer) => layer.visible) ?? props.baseLayers[0];
@@ -72,7 +79,6 @@ olMap = new OlMap({
     // Leaflet snaps to whole zoom levels (zoomSnap 1).
     constrainResolution: true,
   }),
-  // T4: altitude and coordinate display (Coordinates control of WebMap.vue).
   // T6: print control (printable prop).
   controls: defaultControls({ rotate: false }).extend([
     new ScaleLine({ units: "metric" }),
@@ -92,13 +98,55 @@ if (baseLayer?.url) {
     .catch((error) => console.error(baseLayer.name, error));
 }
 
+olMap?.on("pointermove", async (event) => {
+  const [lng, lat] = toLonLat(event.coordinate, projection);
+  const positionText = `Lat/Lon: (${lat.toFixed(4)}; ${lng.toFixed(4)})`;
+  coordinates.value?.replaceChildren(positionText);
+  const id = ++pointermoveId;
+  const [x, y] = swiss
+    ? event.coordinate
+    : transform(event.coordinate, projection, "EPSG:2056");
+  let altitude: number | null = null;
+  // The first DEM that has a value here wins.
+  for (const dem of openedDems) {
+    altitude = (await (await dem)?.valueAt(x, y)) ?? null;
+    if (altitude !== null) {
+      break;
+    }
+  }
+  if (id === pointermoveId && altitude !== null) {
+    coordinates.value?.replaceChildren(
+      `Altitude: ${altitude.toFixed(0)} m`,
+      document.createElement("br"),
+      positionText
+    );
+  }
+});
+
+olMap?.getViewport()?.addEventListener("pointerleave", () => {
+  pointermoveId++;
+  coordinates.value?.replaceChildren();
+});
+
 onMounted(() => olMap?.setTarget(target.value ?? undefined));
 onUnmounted(() => {
   olMap?.setTarget(undefined);
   olMap = undefined;
 });
 
-// T4: dems (altitude lookup).
+watch(
+  () => props.dems,
+  (urls) => {
+    openedDems = urls.map((url) =>
+      openDem(url).catch((error) => {
+        console.error(url, error);
+        return null;
+      })
+    );
+  },
+  { immediate: true }
+);
+
 watch(
   () => props.items,
   (items) => {
@@ -176,13 +224,21 @@ function getLayers(): OlMapLayer[] {
 </script>
 
 <template>
-  <div class="full-height" style="min-height: 200px">
+  <div class="full-height" style="min-height: 200px; position: relative">
     <v-progress-linear :active="loading" indeterminate />
     <div ref="target" class="ol-map" />
+    <div ref="coordinates" class="coordinates" />
   </div>
 </template>
 
 <style lang="scss" scoped>
+// Same place as the Leaflet Coordinates control.
+.coordinates {
+  position: absolute;
+  left: 0.5em;
+  bottom: 0.5em;
+  pointer-events: none;
+}
 .ol-map {
   height: 100%;
   cursor: crosshair;
