@@ -16,20 +16,11 @@
   "dependencies": {
     "@fontsource/roboto": "^4.5.1",
     "@mdi/js": "^7.4.47",
-    "color-interpolate": "^1.0.5",
-    "geoblaze": "^1.0.3",
-    "georaster": "1.5.6",
-    "georaster-layer-for-leaflet": "^3.5.0",
     "geotiff": "^3.1.0-beta.0",
-    "leaflet": "^1.7.1",
-    "leaflet.browser.print": "^1.0.6",
-    "leaflet.heat": "^0.2.0",
-    "leaflet.pattern": "github:A1rPun/Leaflet.pattern#640cd8194d0ad69fa98ca0ded84a18465bbaba3c",
     "lodash": "^4.18.1",
     "ol": "^10.11.0",
     "pinia": "^4.0.0",
     "proj4": "^2.9.0",
-    "proj4leaflet": "^1.0.2",
     "shpjs": "^6.2.0",
     "vue": "^3.5.0",
     "vue-gtag": "^3.0.0",
@@ -39,10 +30,8 @@
   "devDependencies": {
     "@eslint/js": "^10.0.0",
     "@types/geojson": "^7946.0.0",
-    "@types/leaflet": "^1.9.0",
-    "@types/leaflet.pattern": "^0.1.2",
     "@types/lodash": "^4.17.0",
-    "@types/proj4leaflet": "^1.0.6",
+    "@types/node": "^22.20.7",
     "@vitejs/plugin-vue": "^6.0.0",
     "@vue/eslint-config-typescript": "^14.0.0",
     "eslint": "^10.8.1",
@@ -57,10 +46,5 @@
     "vite": "^8.0.0",
     "vite-plugin-vuetify": "^2.1.0",
     "vue-tsc": "^3.0.0"
-  },
-  "overrides": {
-    "georaster": {
-      "worker-loader": "^3.0.8"
-    }
   }
 }
