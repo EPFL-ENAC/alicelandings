@@ -442,7 +442,9 @@ const HEAT_MAX_ZOOM = "ol:heatMaxZoom";
  * Give each point of a heat map the weight of leaflet.heat `_redraw` at this
  * view zoom: intensity (5, see HeatmapMapItem) * v / max, with
  * v = 1 / 2^clamp(maxZoom - zoom, 0, 12) and maxZoom the option, else the
- * map's. Call it when the layer is added and when the zoom changes. No-op for
+ * map's. All three are absolute zoom levels, as in Leaflet (the Swiss view
+ * zoom counts from the map minZoom: add it). Call it when the layer is added
+ * and when the zoom changes. No-op for
  * other layers. ponytail: leaflet.heat sums the points of a grid cell (radius
  * / 2) and clips the sum to max; ol adds the point alphas, no clip.
  */

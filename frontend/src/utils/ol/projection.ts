@@ -1,3 +1,4 @@
+import { get as getProjection } from "ol/proj";
 import { register } from "ol/proj/proj4";
 import TileGrid from "ol/tilegrid/TileGrid";
 import proj4 from "proj4";
@@ -29,13 +30,37 @@ export const swissResolutions = [
 // TopLeftCorner
 export const swissOrigin = [2420000, 1350000];
 
-/** The projection of the coordinates of a GeoJSON object, from its `crs` member. */
+// The crs names already warned about.
+const unknownCrs = new Set<string>();
+
+/**
+ * The projection of the coordinates of a GeoJSON object, from its `crs`
+ * member: a name (`{ type: "name", properties: { name } }`) or the old form
+ * `{ type: "EPSG", properties: { code } }`. WGS84 when there is none, or when
+ * the EPSG code is not known (with a warning).
+ */
 export function dataProjectionOf(geojson: unknown): string {
-  const name = (geojson as { crs?: { properties?: { name?: unknown } } } | null)
-    ?.crs?.properties?.name;
-  if (typeof name === "string") {
-    if (name.includes("2056")) return "EPSG:2056";
-    if (name.includes("21781")) return "EPSG:21781";
+  const crs = (
+    geojson as {
+      crs?: { type?: unknown; properties?: { name?: unknown; code?: unknown } };
+    } | null
+  )?.crs;
+  const code = crs?.properties?.code;
+  const name =
+    crs?.type === "EPSG" && code !== undefined
+      ? `EPSG:${code}`
+      : crs?.properties?.name;
+  if (typeof name !== "string") return "EPSG:4326";
+  if (name.includes("2056")) return "EPSG:2056";
+  if (name.includes("21781")) return "EPSG:21781";
+  if (name.includes("3857") || name.includes("900913")) return "EPSG:3857";
+  // The EPSG code is the last number: "EPSG:4326",
+  // "urn:ogc:def:crs:EPSG::4326", ".../def/crs/EPSG/0/4326".
+  const epsg = name.includes("EPSG") ? /(\d+)\D*$/.exec(name)?.[1] : undefined;
+  if (epsg && getProjection(`EPSG:${epsg}`)) return `EPSG:${epsg}`;
+  if (epsg && !unknownCrs.has(name)) {
+    unknownCrs.add(name);
+    console.warn(`Unknown crs ${name}: read as WGS84`);
   }
   return "EPSG:4326";
 }
