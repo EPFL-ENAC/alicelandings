@@ -105,7 +105,7 @@ function convert(
 export async function loadRoutes(
   target: "EPSG:2056" | "WGS84"
 ): Promise<{ collections: FeatureCollection[]; shapes: number }> {
-  const collections = await Promise.all(
+  const collections: FeatureCollection[] = await Promise.all(
     routeUrls.map(async (url) => {
       const response = await fetch(url);
       if (!response.ok) {
@@ -131,9 +131,13 @@ export async function loadRoutes(
       return collection as FeatureCollection;
     })
   );
+  // `?repeat=N` draws the data N times, for a heavier load.
+  const repeat =
+    Number(new URLSearchParams(location.search).get("repeat")) || 1;
+  const all = Array.from({ length: repeat }, () => collections).flat();
   return {
-    collections,
-    shapes: collections.reduce((n, c) => n + c.features.length, 0),
+    collections: all,
+    shapes: all.reduce((n, c) => n + c.features.length, 0),
   };
 }
 
