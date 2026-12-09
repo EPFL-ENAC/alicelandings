@@ -38,28 +38,17 @@ See the [Vite configuration reference](https://vite.dev/config/).
 
 These notes list what is left after the move to Vue 3 and Vite (December 2026).
 
-### webpack
+### Map
 
-The app builds with Vite only. `npm ls webpack` still shows webpack 5, because
-`georaster` lists `worker-loader` as a dependency. An override in `package.json`
-selects `worker-loader` 3, which has no known vulnerability. No webpack code is
-in the bundle. To remove webpack from `node_modules`, replace `georaster`.
-`geoblaze` and `georaster-layer-for-leaflet` also depend on it.
+The map is `src/components/OlMap.vue`, on OpenLayers (`ol`). The layer code is
+in `src/utils/ol/`. The plan
+`docs/src/implementation-plans/79-openlayers-migration.md` holds the history of
+the move from Leaflet.
 
-`georaster` stays at 1.5.6, because 1.6.0 fails to parse the rasters.
+The heat map and the GeoTIFF layer need WebGL. `geotiff` reads the altitude
+under the pointer with HTTP range requests, and it loads at first use.
 
-### Bundle
-
-The raster libraries load with a dynamic `import()` at first use:
-
-- `geoblaze` (1421 kB) and `georaster` (401 kB) load after the map draws. They
-  give the altitude under the pointer.
-- `georaster-layer-for-leaflet` (357 kB) loads only for a GeoTIFF layer and on
-  `/playground`.
-
-The chunk that all map pages share has 475 kB. Do not add a static `import` of
-these three packages, because one static import puts them back in that chunk.
-A type import (`import type`) is safe.
+### Icons
 
 Icons are SVG paths from `@mdi/js`. Import each icon by name, for example
 `import { mdiClose } from "@mdi/js"`, and bind it with `:icon="mdiClose"`. An
@@ -70,11 +59,8 @@ Icons are SVG paths from `@mdi/js`. Import each icon by name, for example
 - `src/views/plhebiciteData.ts` holds the layers and legends of the Plhebicite
   view. The template of `src/views/PlhebiciteView.vue` still has 1100 lines of
   legend markup that can move to components.
-- `leaflet.browser.print`, `leaflet.heat` and `leaflet.pattern` need the global
-  `L`. That is why `vite.config.ts` points `leaflet` to its UMD file.
 
 ### Known defects
 
-- The default Leaflet marker image returns 404 on `/playground`.
 - A GeoTIFF without a projection code, such as the altitude model of this
   project, does not draw on `/playground`.
