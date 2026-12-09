@@ -103,7 +103,10 @@ olMap = new OlMap({
     // Leaflet snaps to whole zoom levels (zoomSnap 1).
     constrainResolution: true,
   }),
-  controls: defaultControls({ rotate: false }).extend([
+  controls: defaultControls({
+    rotate: false,
+    attributionOptions: { collapsible: false },
+  }).extend([
     new ScaleLine({ units: "metric" }),
     ...(props.printable ? [printControl()] : []),
   ]),
@@ -465,39 +468,40 @@ function getLayers(): OlMapLayer[] {
     bottom: 2.5em;
   }
 
-  // As .leaflet-popup, .leaflet-popup-content-wrapper and
-  // .leaflet-popup-content in leaflet.css.
+  // As the Leaflet popup with the WebMap.vue overrides: square box, primary
+  // border, no shadow, no tip, 12px around a justified text of 301px at most.
   :deep(.ol-popup) {
-    position: relative;
+    box-sizing: content-box;
     margin-bottom: 20px;
-    padding: 14px 25px 14px 21px;
+    padding: 12px;
     min-width: 50px;
-    max-width: 300px;
+    max-width: 301px;
     background: white;
     color: #333;
-    box-shadow: 0 3px 14px rgba(0, 0, 0, 0.4);
-    border-radius: 12px;
+    border: 1px solid rgb(var(--v-theme-primary));
     font-family: "Helvetica Neue", Arial, Helvetica, sans-serif;
     font-size: 13px;
     line-height: 1.3;
-    cursor: auto;
+    text-align: justify;
+    hyphens: auto;
     // Never takes the pointer away from the map.
     pointer-events: none;
+  }
+  // As a.leaflet-browser-print in a .leaflet-bar.
+  :deep(.ol-print) {
+    padding: 0;
+    background: none;
+    border: 1px solid rgb(var(--v-theme-primary));
+    border-radius: 0;
 
-    // .leaflet-popup-tip: a 19px square turned 45deg, its point 1px above
-    // the anchor; behind the box, so only its lower half shows.
-    &::after {
-      content: "";
-      position: absolute;
-      left: 50%;
-      bottom: -8px;
-      width: 19px;
-      height: 19px;
-      margin-left: -9.5px;
-      background: white;
-      box-shadow: 0 3px 14px rgba(0, 0, 0, 0.4);
-      transform: rotate(45deg);
-      z-index: -1;
+    button {
+      margin: 0;
+      width: 30px;
+      height: 30px;
+      background-color: #fff;
+      color: black;
+      border-radius: 0;
+      font-size: 20px;
     }
   }
 }
