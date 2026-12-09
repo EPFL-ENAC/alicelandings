@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY ./ .
-RUN npm run build
+RUN npm run build && node compress.mjs dist/assets
 
 FROM nginx:1.31-alpine AS production-stage
 # Trivy stops the deploy on a HIGH or CRITICAL finding that has a fix. This
