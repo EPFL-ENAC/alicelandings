@@ -417,12 +417,20 @@ function toStyle(options: PathOptions, radius?: number): Style {
     typeof options.dashArray === "string"
       ? options.dashArray.split(/[ ,]+/).map(Number)
       : options.dashArray;
+  const weight = Number(options.weight ?? 3);
+  // An SVG stroke thinner than 1 px (e.g. stroke-width 1 / 3.5) shows as a
+  // 1 px line with coverage = width. The canvas draws it as broken whole
+  // pixels instead, so draw it 1 px wide at that alpha.
+  const thin = weight > 0 && weight < 1;
   const stroke =
     options.stroke === false
       ? undefined
       : new Stroke({
-          color: withOpacity(color, Number(options.opacity ?? 1)),
-          width: Number(options.weight ?? 3),
+          color: withOpacity(
+            color,
+            Number(options.opacity ?? 1) * (thin ? weight : 1)
+          ),
+          width: thin ? 1 : weight,
           lineCap: (options.lineCap ?? "round") as CanvasLineCap,
           lineJoin: (options.lineJoin ?? "round") as CanvasLineJoin,
           lineDash: dashArray,
