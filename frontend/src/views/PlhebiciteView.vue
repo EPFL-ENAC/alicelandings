@@ -238,14 +238,25 @@ watch(selectedTreeviewItems, async (value) => {
           Genève
         </span>
       </div>
-      <a href="https://epfl.ch" target="_blank" rel="noopener noreferrer">
-        <v-img src="/logo/EPFL_Logo_184X53.svg" height="50px" width="100px" />
+      <a
+        href="https://epfl.ch"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="EPFL"
+      >
+        <v-img
+          src="/logo/EPFL_Logo_184X53.svg"
+          alt="EPFL"
+          height="50px"
+          width="100px"
+        />
       </a>
       <v-btn
         icon
         variant="text"
         color="primary"
         class="ml-3"
+        :aria-label="fullscreen ? 'Quitter le plein écran' : 'Plein écran'"
         @click="fullscreen = !fullscreen"
       >
         <v-icon
@@ -258,6 +269,7 @@ watch(selectedTreeviewItems, async (value) => {
         variant="text"
         color="primary"
         class="ml-3"
+        aria-label="Menu"
         @click="appStore.toggleAppBar"
       >
         <v-icon size="40" :icon="mdiMenu" />
@@ -281,9 +293,13 @@ watch(selectedTreeviewItems, async (value) => {
               :value="item.id"
             >
               <template #activator="{ props: activatorProps }">
-                <v-list-item v-bind="activatorProps">
+                <v-list-item
+                  v-bind="activatorProps"
+                  role="listitem"
+                  :aria-selected="undefined"
+                >
                   <v-list-item-title class="font-weight-black">
-                    <h3>{{ item.name }}</h3>
+                    <h3 aria-level="2">{{ item.name }}</h3>
                   </v-list-item-title>
                 </v-list-item>
               </template>
@@ -310,7 +326,7 @@ watch(selectedTreeviewItems, async (value) => {
         </div>
         <v-divider />
         <div class="d-flex">
-          <simple-dialog class="flex-even">
+          <simple-dialog class="flex-even" aria-label="Infos">
             <template #activator="{ props: activatorProps }">
               <v-btn
                 v-bind="activatorProps"
@@ -450,6 +466,7 @@ watch(selectedTreeviewItems, async (value) => {
                 >
                   <v-img
                     src="/logo/EPFL_Logo_184X53.svg"
+                    alt="EPFL"
                     height="50px"
                     width="100px"
                   />
@@ -459,20 +476,30 @@ watch(selectedTreeviewItems, async (value) => {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <v-img src="/logo/alice.png" height="50px" width="100px" />
+                  <v-img
+                    src="/logo/alice.png"
+                    alt="ALICE"
+                    height="50px"
+                    width="100px"
+                  />
                 </a>
                 <a
                   href="https://www.epfl.ch/labs/lasig/"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <v-img src="/logo/lasig.png" height="50px" width="100px" />
+                  <v-img
+                    src="/logo/lasig.png"
+                    alt="LASIG"
+                    height="50px"
+                    width="100px"
+                  />
                 </a>
               </div>
             </template>
           </simple-dialog>
           <v-divider vertical />
-          <simple-dialog class="flex-even">
+          <simple-dialog class="flex-even" aria-label="Tutoriel">
             <template #activator="{ props: activatorProps }">
               <v-btn v-bind="activatorProps" class="flex-even" variant="text">
                 Tutoriel
@@ -499,7 +526,7 @@ watch(selectedTreeviewItems, async (value) => {
             </template>
           </simple-dialog>
           <v-divider vertical />
-          <simple-dialog class="flex-even">
+          <simple-dialog class="flex-even" aria-label="À propos">
             <template #activator="{ props: activatorProps }">
               <v-btn
                 v-bind="activatorProps"
@@ -1329,7 +1356,11 @@ watch(selectedTreeviewItems, async (value) => {
         </div>
       </div>
     </div>
-    <simple-dialog button-text="Commencer" open>
+    <simple-dialog
+      button-text="Commencer"
+      open
+      aria-label="Bienvenue sur alicelandings"
+    >
       <h1>Bienvenue sur alicelandings ! __________________</h1>
       <br />
       <p>
@@ -1350,7 +1381,11 @@ watch(selectedTreeviewItems, async (value) => {
       <ul>
         <li>
           Le chapitre
-          <v-tooltip location="bottom" max-width="512">
+          <v-tooltip
+            location="bottom"
+            max-width="512"
+            aria-label="Cartographies affectives : l’espace urbain vécu dans Vernier à travers quinze entretiens avec des habitant.e.s"
+          >
             <template #activator="{ props: activatorProps }">
               <span
                 v-bind="activatorProps"
@@ -1379,7 +1414,11 @@ watch(selectedTreeviewItems, async (value) => {
         </li>
         <li>
           Le chapitre
-          <v-tooltip location="bottom" max-width="512">
+          <v-tooltip
+            location="bottom"
+            max-width="512"
+            aria-label="Atlas des paysages de mobilité : les témoignages des Verniolans sur leurs déplacements à pied ou à vélo"
+          >
             <template #activator="{ props: activatorProps }">
               <span
                 v-bind="activatorProps"
@@ -1408,7 +1447,11 @@ watch(selectedTreeviewItems, async (value) => {
         </li>
         <li>
           Le chapitre
-          <v-tooltip location="bottom" max-width="512">
+          <v-tooltip
+            location="bottom"
+            max-width="512"
+            aria-label="Contexte et fonds de cartes : des cartes plus classiques pour se repérer"
+          >
             <template #activator="{ props: activatorProps }">
               <span
                 v-bind="activatorProps"
