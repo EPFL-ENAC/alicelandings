@@ -10,10 +10,7 @@
     "allowSyntheticDefaultImports": true,
     "isolatedModules": true,
     "paths": {
-      "@/*": ["./src/*"],
-      "georaster-layer-for-leaflet": [
-        "./node_modules/georaster-layer-for-leaflet/dist/v3/ts/types/georaster-layer-for-leaflet.d.ts"
-      ]
+      "@/*": ["./src/*"]
     },
     "lib": ["esnext", "dom", "dom.iterable"]
   },
