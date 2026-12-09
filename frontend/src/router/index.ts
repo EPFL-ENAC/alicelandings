@@ -16,6 +16,11 @@ const routes: RouteRecordRaw[] = [
     component: () => import("../views/PlaygroundView.vue"),
   },
   {
+    path: "/spike",
+    name: "Spike",
+    component: () => import("../views/SpikeView.vue"),
+  },
+  {
     path: "/about",
     name: "About",
     component: () => import("../views/AboutView.vue"),
