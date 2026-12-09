@@ -24,6 +24,7 @@
     "leaflet.browser.print": "^1.0.6",
     "leaflet.heat": "^0.2.0",
     "leaflet.pattern": "github:A1rPun/Leaflet.pattern#640cd8194d0ad69fa98ca0ded84a18465bbaba3c",
+    "leaflet2": "npm:leaflet@^2.0.0-beta.6",
     "lodash": "^4.18.1",
     "pinia": "^4.0.0",
     "proj4": "^2.9.0",
