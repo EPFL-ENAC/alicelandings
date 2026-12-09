@@ -234,16 +234,19 @@ olMap?.addOverlay(popup);
 let popupFeature: FeatureLike | undefined = undefined;
 
 olMap?.on("pointermove", (event) => {
-  showPopup(
-    event.dragging
-      ? undefined
-      : event.map.forEachFeatureAtPixel(
-          event.pixel,
-          // The topmost feature first.
-          (feature) => (feature.get(POPUP_HTML) ? feature : undefined),
-          { hitTolerance: 3 }
-        )
-  );
+  if (event.dragging) {
+    showPopup(undefined);
+    return;
+  }
+  // The topmost feature first.
+  const features = event.map.getFeaturesAtPixel(event.pixel, {
+    hitTolerance: 3,
+  });
+  showPopup(features.find((feature) => feature.get(POPUP_HTML)));
+  // As .leaflet-interactive: a hand over every shape, icon and label.
+  if (target.value) {
+    target.value.style.cursor = features.length ? "pointer" : "";
+  }
 });
 
 function showPopup(feature: FeatureLike | undefined): void {
