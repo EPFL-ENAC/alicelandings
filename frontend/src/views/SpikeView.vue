@@ -21,7 +21,7 @@ import { onMounted, ref } from "vue";
 
 import {
   centerLatLng,
-  routeUrls,
+  loadRoutes,
   runBench,
   startResolution,
 } from "@/spike/bench";
@@ -77,17 +77,11 @@ onMounted(async () => {
   });
 
   const start = performance.now();
-  const jsons = await Promise.all(
-    routeUrls.map((url) => fetch(url).then((r) => r.json()))
-  );
+  const { collections } = await loadRoutes("WGS84");
   let shapes = 0;
-  for (const json of jsons) {
+  for (const json of collections) {
     const layer = new GeoJSON(json, {
       style: { color: "#c00", weight: 2 },
-      coordsToLatLng: ([x, y]: number[]) => {
-        const [lng, lat] = lv95.inverse([x, y]);
-        return new LatLng(lat, lng);
-      },
     });
     shapes += layer.getLayers().length;
     layer.addTo(map);
