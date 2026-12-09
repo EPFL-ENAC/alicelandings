@@ -478,10 +478,20 @@ function setZIndex(layerGroup: LayerGroup, zIndex: number): void {
 
 function deleteLayer(id: string): void {
   const [layer, index] = getLayer(id);
-  olMap?.removeLayer(layer.layerGroup);
-  // removeLayer keeps the layer renderers (and their WebGL canvas).
-  layer.layerGroup.getLayers().forEach((child) => child.dispose());
-  layer.layerGroup.dispose();
+  const group = layer.layerGroup;
+  olMap?.removeLayer(group);
+  // removeLayer keeps the layer renderers (and their WebGL canvas), so the
+  // layers are disposed here. The last frame state still lists them until the
+  // next frame, and ol reads it on a pointer move and on a font load: a
+  // disposed layer there throws. Dispose after the next frame.
+  const dispose = () => {
+    group.getLayers().forEach((child) => child.dispose());
+    group.dispose();
+  };
+  if (olMap) {
+    olMap.once("postrender", dispose);
+    olMap.render();
+  } else dispose();
   layers.splice(index, 1);
 }
 

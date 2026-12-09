@@ -62,6 +62,23 @@ export const OVERLAY_LEVEL = 1;
 /** Leaflet marker and tooltip panes: icons and SLD labels. */
 export const MARKER_LEVEL = 2;
 
+let webGL: boolean | undefined;
+/**
+ * The heat map and the GeoTIFF layer draw with WebGL. In a browser with no
+ * WebGL, ol throws at each frame and the whole map stops, so these layers are
+ * left out there.
+ */
+function hasWebGL(): boolean {
+  if (webGL === undefined) {
+    const canvas = document.createElement("canvas");
+    webGL = !!(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
+    if (!webGL) {
+      console.warn("No WebGL: heat map and GeoTIFF layers are not drawn.");
+    }
+  }
+  return webGL;
+}
+
 /**
  * The OpenLayers layers of a map item, drawn as the former Leaflet map drew them.
  * Each layer has its `LEVEL`. Popups: `popupHtmlOf` and `popupAnchorOf` give
@@ -107,10 +124,12 @@ async function toOlLayers(
     return [[TILE_LEVEL, layer]];
   }
   if (item instanceof HeatmapMapItem) {
+    if (!hasWebGL()) return [];
     return [[OVERLAY_LEVEL, await heatmapLayer(item, viewProjection)]];
   }
   switch (item.mimeType) {
     case "image/tiff":
+      if (!hasWebGL()) return [];
       return [[TILE_LEVEL, await geoTiffLayer(item)]];
     case "application/zip":
     case "application/x-zip-compressed":
