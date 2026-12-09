@@ -14,6 +14,9 @@ import {
   UrlMapItem,
   WmsMapItem,
 } from "@/utils/webMap";
+import type { IconOptions } from "leaflet";
+import { point } from "leaflet";
+import { escape, mapValues, omit } from "lodash";
 import Feature from "ol/Feature";
 import GeoJSON from "ol/format/GeoJSON";
 import Point from "ol/geom/Point";
@@ -25,12 +28,15 @@ import { transform } from "ol/proj";
 import TileWMS from "ol/source/TileWMS";
 import VectorSource from "ol/source/Vector";
 import XYZ from "ol/source/XYZ";
+import Icon from "ol/style/Icon";
+import Style from "ol/style/Style";
 import TileGrid from "ol/tilegrid/TileGrid";
 import { parseZip } from "shpjs";
 
 /**
- * The OpenLayers layer of a map item. It does the same as `MapItem.getLayer`,
- * without popups, icons and colors (a later ticket does them).
+ * The OpenLayers layer of a map item. It does the same as `MapItem.getLayer`.
+ * Popups: features get `POPUP_HTML` (and `POPUP_ANCHOR` for icons); the map
+ * shows them.
  */
 export async function toOlLayer(
   item: MapItem,
@@ -123,10 +129,87 @@ async function vectorLayer(
     dataProjection: dataProjectionOf(json),
     featureProjection: viewProjection,
   });
+  const popup = item.popup;
+  const getIconOptions = item.getIconOptions;
+  const format = new GeoJSON();
+  for (const feature of features) {
+    const type = feature.getGeometry()?.getType();
+    let popupAnchor: [number, number] | undefined = undefined;
+    // As pointToLayer in MapItem.getGeoJsonLayer: the icon wins over the SLD
+    // point style. A feature style wins over the layer style in OpenLayers.
+    if (getIconOptions && (type === "Point" || type === "MultiPoint")) {
+      const options = getIconOptions(
+        format.writeFeatureObject(feature, {
+          featureProjection: viewProjection,
+        })
+      );
+      feature.setStyle(iconStyle(options));
+      // Leaflet Marker._getPopupAnchor: the popupAnchor of the icon.
+      const anchor = point(options.popupAnchor ?? [0, 0]);
+      popupAnchor = [anchor.x, anchor.y];
+    }
+    if (popup) {
+      // Feature properties come from data files: escape them, so that only
+      // the markup written by a popup function reaches the DOM.
+      const properties: Record<string, string> = mapValues(
+        omit(feature.getProperties(), feature.getGeometryName()),
+        (value) => escape(value)
+      );
+      const text: string | undefined =
+        typeof popup === "string" ? properties[popup] : popup(properties);
+      if (text) {
+        feature.set(POPUP_HTML, text.replaceAll("\n", "<br>"));
+        if (popupAnchor) {
+          feature.set(POPUP_ANCHOR, popupAnchor);
+        }
+      }
+    }
+  }
   return new VectorLayer({
     source: new VectorSource({ features }),
+    // Without SLD, OpenLayers draws its default style (Leaflet: its default).
     style: getOlStyle(await item.style()),
   });
+}
+
+/** Feature property: the popup HTML, escaped and ready for `innerHTML`. */
+export const POPUP_HTML = "ol:popupHtml";
+/** Feature property: Leaflet `popupAnchor` of the icon, in CSS pixels. */
+export const POPUP_ANCHOR = "ol:popupAnchor";
+
+// One Style for each icon: many features share a few icons.
+const iconStyles = new Map<string, Style>();
+
+function iconStyle(options: IconOptions): Style {
+  const size = options.iconSize ? point(options.iconSize) : undefined;
+  const iconAnchor = options.iconAnchor ? point(options.iconAnchor) : undefined;
+  const key = JSON.stringify([options.iconUrl, size, iconAnchor]);
+  let style = iconStyles.get(key);
+  if (!style) {
+    style = new Style({
+      image: new Icon({
+        // Relative to the page, as the src of a Leaflet icon <img>.
+        src: options.iconUrl,
+        // In CSS pixels: the Icon scales the image to them (ol/style/Icon.js
+        // calculateScale), as Leaflet sets the <img> width and height.
+        width: size?.x,
+        height: size?.y,
+        // Leaflet Icon._setIconStyles: iconAnchor, else the center of
+        // iconSize. A fraction, so that the anchor does not depend on the
+        // natural size of the image.
+        anchor:
+          iconAnchor && size
+            ? [iconAnchor.x / size.x, iconAnchor.y / size.y]
+            : iconAnchor
+              ? [iconAnchor.x, iconAnchor.y]
+              : undefined,
+        anchorXUnits: iconAnchor && !size ? "pixels" : "fraction",
+        anchorYUnits: iconAnchor && !size ? "pixels" : "fraction",
+      }),
+    });
+    iconStyles.set(key, style);
+  }
+  return style;
 }
 
 async function heatmapLayer(

@@ -1,12 +1,23 @@
 <script setup lang="ts">
 import { Dem, openDem } from "@/utils/ol/altitude";
-import { toOlLayer } from "@/utils/ol/layers";
+import { POPUP_ANCHOR, POPUP_HTML, toOlLayer } from "@/utils/ol/layers";
 import { registerProjections, swissResolutions } from "@/utils/ol/projection";
 import { BaseLayer, MapGroupItem, TileMapItem } from "@/utils/webMap";
 import { CRS } from "leaflet";
+import type { FeatureLike } from "ol/Feature";
 import OlMap from "ol/Map";
+import Overlay from "ol/Overlay";
 import View from "ol/View";
 import { defaults as defaultControls, ScaleLine } from "ol/control";
+import type { Coordinate } from "ol/coordinate";
+import {
+  LineString,
+  MultiLineString,
+  MultiPoint,
+  MultiPolygon,
+  Point,
+  Polygon,
+} from "ol/geom";
 import LayerGroup from "ol/layer/Group";
 import "ol/ol.css";
 import { fromLonLat, toLonLat, transform } from "ol/proj";
@@ -126,7 +137,100 @@ olMap?.on("pointermove", async (event) => {
 olMap?.getViewport()?.addEventListener("pointerleave", () => {
   pointermoveId++;
   coordinates.value?.replaceChildren();
+  showPopup(undefined);
 });
+
+// The popup of the feature under the pointer: Leaflet opens it on mouseover
+// and closes it on mouseout (MapItem.getGeoJsonLayer), with autoPan false.
+const popupElement = document.createElement("div");
+popupElement.className = "ol-popup";
+const popup = new Overlay({
+  element: popupElement,
+  positioning: "bottom-center",
+  stopEvent: false,
+});
+olMap?.addOverlay(popup);
+let popupFeature: FeatureLike | undefined = undefined;
+
+olMap?.on("pointermove", (event) => {
+  showPopup(
+    event.dragging
+      ? undefined
+      : event.map.forEachFeatureAtPixel(
+          event.pixel,
+          // The topmost feature first.
+          (feature) => (feature.get(POPUP_HTML) ? feature : undefined),
+          { hitTolerance: 3 }
+        )
+  );
+});
+
+function showPopup(feature: FeatureLike | undefined): void {
+  if (feature === popupFeature) {
+    return;
+  }
+  popupFeature = feature;
+  const position = feature && popupPosition(feature.getGeometry());
+  if (!feature || !position) {
+    popup.setPosition(undefined);
+    return;
+  }
+  // innerHTML on purpose: a popup function returns markup. Safe only because
+  // toOlLayer escapes every feature property before the popup sees it.
+  popupElement.innerHTML = feature.get(POPUP_HTML);
+  const [x, y] = feature.get(POPUP_ANCHOR) ?? [0, 0];
+  // Leaflet DivOverlay._updatePosition: the popup bottom is at the anchor
+  // plus popupAnchor plus the Popup offset [0, 7]; its 20px margin-bottom
+  // holds the tip.
+  popup.setOffset([x, y + 7]);
+  popup.setPosition(position);
+}
+
+/**
+ * Where Leaflet opens a popup bound to a layer with `openPopup()` (no latlng):
+ * a marker at its point, a FeatureGroup (multipoint) at its first marker, a
+ * polyline at its middle (LineUtil.polylineCenter), a polygon at the centroid
+ * of its first ring (PolyUtil.polygonCenter), see DivOverlay._prepareOpen.
+ */
+function popupPosition(
+  geometry: ReturnType<FeatureLike["getGeometry"]>
+): Coordinate | undefined {
+  if (geometry instanceof Point || geometry instanceof MultiPoint) {
+    return geometry.getFirstCoordinate();
+  }
+  if (geometry instanceof LineString) {
+    return geometry.getCoordinateAt(0.5);
+  }
+  if (geometry instanceof MultiLineString) {
+    return geometry.getLineString(0)?.getCoordinateAt(0.5);
+  }
+  if (geometry instanceof Polygon) {
+    return centroid(geometry.getLinearRing(0)?.getCoordinates());
+  }
+  if (geometry instanceof MultiPolygon) {
+    return centroid(geometry.getPolygon(0)?.getLinearRing(0)?.getCoordinates());
+  }
+  return undefined;
+}
+
+/** The area centroid of a ring, as Leaflet PolyUtil.polygonCenter. */
+function centroid(ring: Coordinate[] | undefined): Coordinate | undefined {
+  if (!ring?.length) {
+    return undefined;
+  }
+  let area = 0;
+  let x = 0;
+  let y = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[j];
+    const f = y1 * x2 - y2 * x1;
+    x += (x1 + x2) * f;
+    y += (y1 + y2) * f;
+    area += f * 3;
+  }
+  return area === 0 ? ring[0] : [x / area, y / area];
+}
 
 onMounted(() => olMap?.setTarget(target.value ?? undefined));
 onUnmounted(() => {
@@ -180,7 +284,6 @@ watch(
         return Promise.all(
           item.children.map((child) =>
             // T4: heat map and GeoTIFF throw "not migrated yet".
-            // T5: popups and marker icons.
             toOlLayer(child, projection)
               .then((layer) => layerGroup.getLayers().push(layer))
               // One layer that fails to load must not stop the other layers.
@@ -252,6 +355,42 @@ function getLayers(): OlMapLayer[] {
     left: auto;
     right: 0.5em;
     bottom: 2.5em;
+  }
+
+  // As .leaflet-popup, .leaflet-popup-content-wrapper and
+  // .leaflet-popup-content in leaflet.css.
+  :deep(.ol-popup) {
+    position: relative;
+    margin-bottom: 20px;
+    padding: 14px 25px 14px 21px;
+    min-width: 50px;
+    max-width: 300px;
+    background: white;
+    color: #333;
+    box-shadow: 0 3px 14px rgba(0, 0, 0, 0.4);
+    border-radius: 12px;
+    font-family: "Helvetica Neue", Arial, Helvetica, sans-serif;
+    font-size: 13px;
+    line-height: 1.3;
+    cursor: auto;
+    // Never takes the pointer away from the map.
+    pointer-events: none;
+
+    // .leaflet-popup-tip: a 19px square turned 45deg, its point 1px above
+    // the anchor; behind the box, so only its lower half shows.
+    &::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -8px;
+      width: 19px;
+      height: 19px;
+      margin-left: -9.5px;
+      background: white;
+      box-shadow: 0 3px 14px rgba(0, 0, 0, 0.4);
+      transform: rotate(45deg);
+      z-index: -1;
+    }
   }
 }
 </style>
