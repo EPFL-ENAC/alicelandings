@@ -84,7 +84,22 @@ Causes of two differences listed above:
 - The 1 pixel of "Mémoire et temporalités plurielles" is rounding. The image is 1 pixel lower at the start zoom and 1 pixel higher three zoom steps further in. Leaflet puts each tile on a whole pixel, and OpenLayers draws at the exact position.
 - The altitude is correct on the new map. The elevation file holds 388.7 m at the test point, and the ground there rises 1 m for each 0.5 m.
 
-Not seen in a browser: a zip with more than one shapefile, a style file that fails at load, a popup on a tap, the print result, a screen with a pixel ratio above 1, Firefox, Safari, and a browser with no WebGL (the heat map and the GeoTIFF layer need WebGL).
+Checks after the first review of this section:
+
+- Pixel ratio 2 and 3: four layers were compared with the reference at each ratio. Between 0.8% and 7.2% of the pixels differ, as at ratio 1.
+- A tap on a touch screen opens the popup, and a tap on the empty map closes it.
+- Print on `/playground`: the map fills the page, the controls are hidden, and the page goes back to normal after the print.
+- A compressed (deflate) GeoTIFF draws under the Content-Security-Policy. 14 decoder workers start with no violation.
+- A zip with two shapefiles draws both.
+- A style file that answers HTTP 500: the other items of the interview draw, and the console shows the error.
+- A GeoTIFF with no projection code does not draw, and the console shows the error. The map stays usable.
+
+Two defects found by these checks and corrected:
+
+- A removed layer was disposed while the last frame still listed it. A pointer move or a font load before the next frame threw an error. The layer is now disposed after the next frame.
+- With no WebGL, a heat map or a GeoTIFF layer made OpenLayers throw at each frame, and the whole map stopped. The two layer types are now left out in such a browser, with a console warning.
+
+Not seen in a browser: Firefox and Safari. Only Chromium was available for the checks.
 
 Work for later issues: an automatic picture comparison in CI, a trial of `@nieuwlandgeo/sldreader`, the seven defects of the SLD reader, and the summing of heat map points.
 
