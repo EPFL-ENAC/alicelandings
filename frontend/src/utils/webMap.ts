@@ -240,7 +240,7 @@ export class UrlMapItem extends MapItem {
   }
 
   get mimeType(): string {
-    // ponytail: only the types that toOlLayer handles.
+    // Only the types that toOlLayer handles.
     const extension = this.url.split(".").pop()?.toLowerCase() ?? "";
     return (
       { tif: "image/tiff", tiff: "image/tiff", zip: "application/zip" }[

@@ -131,7 +131,7 @@ olMap = new OlMap({
 
 /**
  * One button that prints the current view, at the corner of the Leaflet
- * browserPrint control. ponytail: no page format modes (portrait, landscape,
+ * browserPrint control. No page format modes (portrait, landscape,
  * custom) as in leaflet.browser.print; the browser print dialog has them.
  */
 function printControl(): Control {
@@ -150,14 +150,14 @@ function printControl(): Control {
 
 /**
  * The map fills the window (class ol-map-printing), the print rule hides the
- * rest of the page, then the browser print dialog opens. ponytail: WebGL
+ * rest of the page, then the browser print dialog opens. WebGL
  * layers (heat map, GeoTIFF) print only if the browser keeps their canvas.
  */
 async function printMap(): Promise<void> {
   const root = document.documentElement;
   let done = false;
   // Some browsers do not block in window.print(): the page goes back to
-  // normal on afterprint. ponytail: if afterprint never comes, the next
+  // normal on afterprint. If afterprint never comes, the next
   // pointerdown on the page does it, so that the class cannot stay.
   const finish = (): void => {
     if (done) {
@@ -212,7 +212,7 @@ olMap?.getView().on("change:resolution", () => {
   }
 });
 
-// ponytail: no layer switcher, add one when there is more than one base layer.
+// No layer switcher, add one when there is more than one base layer.
 if (baseLayer?.url) {
   toOlLayer(
     new TileMapItem(baseLayer.url, baseLayer.options, undefined),
