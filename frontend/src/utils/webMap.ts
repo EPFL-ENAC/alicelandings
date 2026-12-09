@@ -252,8 +252,8 @@ export class UrlMapItem extends MapItem {
 export class TileMapItem extends UrlMapItem {
   constructor(
     url: string,
-    private options?: TileLayerOptions,
-    private crs?: Proj.CRS
+    readonly options?: TileLayerOptions,
+    readonly crs?: Proj.CRS
   ) {
     super(url);
   }
@@ -270,7 +270,7 @@ export class TileMapItem extends UrlMapItem {
 export class WmsMapItem extends UrlMapItem {
   constructor(
     url: string,
-    private options: WMSOptions
+    readonly options: WMSOptions
   ) {
     super(url);
   }
@@ -283,9 +283,9 @@ export class WmsMapItem extends UrlMapItem {
 export class HeatmapMapItem extends UrlMapItem {
   constructor(
     geojsonUrl: string,
-    private latitude = "lat",
-    private longitude = "lng",
-    private options?: HeatLayerOptions
+    readonly latitude = "lat",
+    readonly longitude = "lng",
+    readonly options?: HeatLayerOptions
   ) {
     super(geojsonUrl);
   }
