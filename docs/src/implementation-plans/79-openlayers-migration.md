@@ -20,16 +20,36 @@ The trials in `79-map-library.md` led to the decision for OpenLayers. This plan 
 
 | Ticket | Content | Files | State |
 | --- | --- | --- | --- |
-| T1 | SLD text to an OpenLayers style function: rules, filters, lines, polygons, hatch fill, point marks, labels | `frontend/src/utils/ol/sld.ts` | Open |
-| T2 | Projections, and one function that makes an OpenLayers layer from a map item: GeoJSON, zipped shapefile, tile pyramid, standard tiles, WMS | `frontend/src/utils/ol/projection.ts`, `frontend/src/utils/ol/layers.ts` | Open |
-| T3 | `OlMap.vue` with the props and the exposed functions of `WebMap.vue`, and the `?map=ol` switch | `frontend/src/components/OlMap.vue`, `frontend/src/views/PlhebiciteView.vue` | Open |
-| T4 | Heat map layer, GeoTIFF layer, altitude at the pointer position | `frontend/src/utils/ol/layers.ts`, `frontend/src/components/OlMap.vue` | Open |
+| T1 | SLD text to an OpenLayers style function: rules, filters, lines, polygons, hatch fill, point marks, labels | `frontend/src/utils/ol/sld.ts` | Done |
+| T2 | Projections, and one function that makes an OpenLayers layer from a map item: GeoJSON, zipped shapefile, tile pyramid, standard tiles, WMS | `frontend/src/utils/ol/projection.ts`, `frontend/src/utils/ol/layers.ts` | Done |
+| T3 | `OlMap.vue` with the props and the exposed functions of `WebMap.vue`, and the `?map=ol` switch | `frontend/src/components/OlMap.vue`, `frontend/src/views/PlhebiciteView.vue` | Done |
+| T4 | Heat map layer, GeoTIFF layer, altitude at the pointer position | `frontend/src/utils/ol/layers.ts`, `frontend/src/components/OlMap.vue` | Done |
 | T5 | Popups, tooltips and marker icons, with escaped feature values | `frontend/src/utils/ol/layers.ts`, `frontend/src/components/OlMap.vue` | Open |
 | T6 | Print, and the file upload of `/playground` | `frontend/src/components/OlMap.vue`, `frontend/src/components/ControlWebMap.vue` | Open |
 | T7 | Comparison of each chapter with version 1.1.1, and the Content-Security-Policy on the nginx image | none | Open |
 | T8 | Remove Leaflet, its plugins, `georaster`, `geoblaze`, the `worker-loader` override and the trial routes. Make `plhebiciteData.ts` free of Leaflet types | many | Open |
 
 T1 and T2 own different files and run at the same time. T3 needs both.
+
+## State on 2026-12-09
+
+Seen in a browser, on the production build of the work branch, with interview 01 selected on both maps:
+
+- Same position and scale. The tile pyramid, the dashed context lines, the dotted fills, the place labels and the callout lines match.
+- The coordinates display shows the same position. The altitude is 389 m on the new map and 391 m on the Leaflet map, at the same point. The cause is not known yet.
+- The DEM file answers range requests (HTTP 206), so the new map reads single pixels and does not download the file.
+
+Open differences:
+
+- Voice points show as blue circles. The Leaflet map shows "+" icons and black dots. Ticket T5.
+- Two place labels are cut ("MARCHÉS", "FERME"). Probably the order of the layers or label overlap.
+- The zoom buttons and the coordinates display do not have the style of the Leaflet ones.
+- Not seen yet: heat map, GeoTIFF layer, hatch stripes, the two other chapters, `/playground`.
+
+Notes for the last ticket:
+
+- The GeoTIFF layer reads the minimum and the maximum through `georaster`. Read them with `geotiff` to remove `georaster`.
+- The seven defects that T1 found in `leaflet-sld.ts` are copied into `utils/ol/sld.ts` on purpose. Open an issue for them after the migration.
 
 ## Known facts from the trials
 
