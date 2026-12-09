@@ -2,7 +2,7 @@
 status: in-progress
 issue: 79
 last_updated: 2026-12-09
-summary: Replace Leaflet with OpenLayers for the map of /plhebicite, behind a second component until the two maps match.
+summary: Replace Leaflet with OpenLayers for the map of /plhebicite and /playground. The work is complete on the work branch.
 ---
 
 # Migration of the map to OpenLayers
@@ -26,8 +26,8 @@ The trials in `79-map-library.md` led to the decision for OpenLayers. This plan 
 | T4 | Heat map layer, GeoTIFF layer, altitude at the pointer position | `frontend/src/utils/ol/layers.ts`, `frontend/src/components/OlMap.vue` | Done |
 | T5 | Popups, tooltips and marker icons, with escaped feature values | `frontend/src/utils/ol/layers.ts`, `frontend/src/components/OlMap.vue` | Done |
 | T6 | Print, and the file upload of `/playground` | `frontend/src/components/OlMap.vue`, `frontend/src/components/ControlWebMap.vue` | Done |
-| T7 | Comparison of each chapter with version 1.1.1, and the Content-Security-Policy on the nginx image | none | Open |
-| T8 | Remove Leaflet, its plugins, `georaster`, `geoblaze`, the `worker-loader` override and the trial routes. Make `plhebiciteData.ts` free of Leaflet types | many | Open |
+| T7 | Comparison of each chapter with version 1.1.1, and the Content-Security-Policy on the nginx image | none | Done |
+| T8 | Remove Leaflet, its plugins, `georaster`, `geoblaze`, the `worker-loader` override and the trial routes. Make `plhebiciteData.ts` free of Leaflet types | many | Done |
 
 T1 and T2 own different files and run at the same time. T3 needs both.
 
@@ -60,6 +60,33 @@ Notes for the last ticket:
 - The new map loads as a separate chunk during the trial, so the page shifts once (Lighthouse layout shift 0.129 against 0.019). Import it directly when it is the only map.
 - `layers.ts` reads the protected field `option` of `MapItem` with a bracket access. Make the field public.
 - The seven defects that T1 found in `leaflet-sld.ts` are copied into `utils/ol/sld.ts` on purpose. Open an issue for them after the migration.
+
+## State after T7 and T8
+
+The OpenLayers map is the only map. The switch `?map=ol`, `WebMap.vue`, the trial pages and the compare page are removed. No import of Leaflet, of its plugins, of `georaster` or of `geoblaze` is left. The uninstall removed 173 packages, webpack included.
+
+Changes after the comparison above:
+
+- The zoom limits of an item are applied. OpenLayers ignores `minZoom` and `maxZoom` on a view that has a list of resolutions, so the view receives only the resolutions between the two limits.
+- The pointer is a hand above a shape that has a popup.
+- A code review found 12 defects, and all are corrected. The most serious one let a property of an uploaded file put HTML into a popup.
+- The GeoTIFF layer reads the minimum, the maximum and the no-data value with `geotiff`.
+
+Checks:
+
+- 29 pictures, one for each layer, were taken before the removal of Leaflet and after it. The 29 pairs are the same byte for byte.
+- An uploaded GeoTIFF file in the Swiss grid draws at the same place on the Leaflet map and on the new map.
+- The nginx image with its Content-Security-Policy: one interview, a popup, the heat map, the altitude display and a GeoTIFF upload work with no violation. The elevation file answers HTTP 206.
+- A window of 360 pixels has the same layout as the reference.
+
+Causes of two differences listed above:
+
+- The 1 pixel of "Mémoire et temporalités plurielles" is rounding. The image is 1 pixel lower at the start zoom and 1 pixel higher three zoom steps further in. Leaflet puts each tile on a whole pixel, and OpenLayers draws at the exact position.
+- The altitude is correct on the new map. The elevation file holds 388.7 m at the test point, and the ground there rises 1 m for each 0.5 m.
+
+Not seen in a browser: a zip with more than one shapefile, a style file that fails at load, a popup on a tap, the print result, a screen with a pixel ratio above 1, Firefox, Safari, and a browser with no WebGL (the heat map and the GeoTIFF layer need WebGL).
+
+Work for later issues: an automatic picture comparison in CI, a trial of `@nieuwlandgeo/sldreader`, the seven defects of the SLD reader, and the summing of heat map points.
 
 ## Known facts from the trials
 
