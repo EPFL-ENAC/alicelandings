@@ -1,0 +1,76 @@
+<!doctype html>
+<!-- Trial tool for issue #79: the Leaflet map and the OpenLayers map side by
+     side. Remove it with the Leaflet map. -->
+<meta charset="utf-8" />
+<title>Leaflet and OpenLayers side by side</title>
+<style>
+  body {
+    margin: 0;
+    font: 14px sans-serif;
+    display: grid;
+    grid-template: auto 1fr / 1fr 1fr;
+    height: 100vh;
+  }
+  h1 {
+    font-size: 14px;
+    margin: 0;
+    padding: 6px 10px;
+    background: #222;
+    color: #fff;
+  }
+  iframe {
+    border: 0;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    border-left: 1px solid #222;
+  }
+</style>
+<h1>Leaflet (today). Select layers on this side.</h1>
+<h1>OpenLayers (new). It follows the left side.</h1>
+<iframe id="left" src="/plhebicite"></iframe>
+<iframe id="right" src="/plhebicite?map=ol"></iframe>
+<script>
+  const left = document.getElementById("left");
+  const right = document.getElementById("right");
+  // A checkbox is named by the text of its row and its rank among rows with
+  // the same text ("Voix" exists once in each interview).
+  function boxes(doc) {
+    const seen = {};
+    const result = new Map();
+    for (const input of doc.querySelectorAll(
+      ".v-treeview input[type=checkbox]"
+    )) {
+      const text = input.closest(".v-list-item")?.textContent.trim() ?? "";
+      seen[text] = (seen[text] ?? 0) + 1;
+      result.set(`${text}#${seen[text]}`, input);
+    }
+    return result;
+  }
+  // ponytail: polling, one click for each tick, so that a parent click can
+  // change its children before the next comparison. The map position is not
+  // mirrored: both maps start at the same view.
+  setInterval(() => {
+    const from = left.contentDocument;
+    const to = right.contentDocument;
+    if (!from || !to) {
+      return;
+    }
+    const start = (doc) =>
+      [...doc.querySelectorAll("button")].find(
+        (button) => button.textContent.trim() === "Commencer"
+      );
+    if (!start(from) && start(to)) {
+      start(to).click();
+      return;
+    }
+    const target = boxes(to);
+    for (const [key, input] of boxes(from)) {
+      const other = target.get(key);
+      if (other && !input.indeterminate && other.checked !== input.checked) {
+        other.click();
+        return;
+      }
+    }
+  }, 300);
+</script>
