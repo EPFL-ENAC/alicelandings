@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Dem, openDem } from "@/utils/ol/altitude";
-import { LEVEL, POPUP_ANCHOR, POPUP_HTML, toOlLayer } from "@/utils/ol/layers";
+import {
+  LEVEL,
+  POPUP_ANCHOR,
+  POPUP_HTML,
+  setHeatmapZoom,
+  toOlLayer,
+} from "@/utils/ol/layers";
 import { registerProjections, swissResolutions } from "@/utils/ol/projection";
 import { BaseLayer, MapGroupItem, TileMapItem } from "@/utils/webMap";
 import { CRS } from "leaflet";
@@ -18,6 +24,7 @@ import {
   Point,
   Polygon,
 } from "ol/geom";
+import type BaseLayerOl from "ol/layer/Base";
 import LayerGroup from "ol/layer/Group";
 import "ol/ol.css";
 import { fromLonLat, toLonLat, transform } from "ol/proj";
@@ -149,6 +156,17 @@ async function printMap(): Promise<void> {
   await nextTick();
   olMap?.updateSize();
 }
+// leaflet.heat weighs its points by the map zoom: follow the view.
+function heatmapZoom(layer: BaseLayerOl): void {
+  const view = olMap?.getView();
+  if (view) {
+    setHeatmapZoom(layer, view.getZoom() ?? 0, view.getMaxZoom());
+  }
+}
+olMap
+  ?.getView()
+  .on("change:resolution", () => olMap?.getAllLayers().forEach(heatmapZoom));
+
 // ponytail: no layer switcher, add one when there is more than one base layer.
 if (baseLayer?.url) {
   toOlLayer(
@@ -341,6 +359,7 @@ watch(
             toOlLayer(child, projection)
               .then((children) => {
                 layerGroup.getLayers().extend(children);
+                children.forEach(heatmapZoom);
                 setZIndex(layerGroup, layerGroup.getZIndex() ?? 0);
               })
               // One layer that fails to load must not stop the other layers.

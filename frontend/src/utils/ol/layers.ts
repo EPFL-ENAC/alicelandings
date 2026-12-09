@@ -210,7 +210,10 @@ async function vectorLayer(
     }
   }
   const source = new VectorSource({ features });
-  const sld = getOlStyle(await item.style());
+  // As getPointToLayer(styleText, this.option?.pathOptions) in webMap.ts: the
+  // item options (e.g. fillOpacity 0.66) win over the SLD point options.
+  // Element access: `option` is protected in MapItem.
+  const sld = getOlStyle(await item.style(), item["option"]?.pathOptions);
   // Without SLD, a shape gets the default look of a Leaflet path.
   const style: OlStyleFunction | undefined =
     sld || getIconOptions
@@ -350,18 +353,59 @@ async function heatmapLayer(
     // as ol's default radius is 8.
     radius: o.radius || 25,
     blur: o.blur || 15,
-    // ponytail: ol spaces the colors evenly; the Leaflet stop positions are
-    // lost. Without a gradient both use blue, cyan, lime, yellow, red.
+    // ponytail: ol spaces the colors evenly; the stop positions of a custom
+    // Leaflet gradient are lost.
     gradient: o.gradient
       ? Object.entries(o.gradient)
           .sort(([a], [b]) => Number(a) - Number(b))
           .map(([, color]) => color)
-      : undefined,
-    // Leaflet gives each point an intensity of 5, clipped to max (default 1),
-    // and draws it with alpha intensity / max. ponytail: the zoom fade of
-    // leaflet.heat (maxZoom) and minOpacity have no ol option.
-    weight: Math.min(5 / (o.max || 1), 1),
+      : heatDefaultGradient,
+    // The "weight" property of each feature: setHeatmapZoom sets it.
+    properties: { [HEAT_MAX]: o.max ?? 1, [HEAT_MAX_ZOOM]: o.maxZoom },
   });
+}
+
+// The leaflet.heat default gradient {0.4 blue, 0.6 cyan, 0.7 lime, 0.8 yellow,
+// 1 red} (simpleheat: blue below 0.4) as 11 even stops, 0 to 1 by 0.1.
+const heatDefaultGradient = [
+  ...Array<string>(5).fill("blue"),
+  "#0080ff",
+  "cyan",
+  "lime",
+  "yellow",
+  "#ff8000",
+  "red",
+];
+
+/** Layer property: the leaflet.heat `max` option. */
+const HEAT_MAX = "ol:heatMax";
+/** Layer property: the leaflet.heat `maxZoom` option. */
+const HEAT_MAX_ZOOM = "ol:heatMaxZoom";
+
+/**
+ * Give each point of a heat map the weight of leaflet.heat `_redraw` at this
+ * view zoom: intensity (5, see HeatmapMapItem) * v / max, with
+ * v = 1 / 2^clamp(maxZoom - zoom, 0, 12) and maxZoom the option, else the
+ * map's. Call it when the layer is added and when the zoom changes. No-op for
+ * other layers. ponytail: leaflet.heat sums the points of a grid cell (radius
+ * / 2) and clips the sum to max; ol adds the point alphas, no clip.
+ */
+export function setHeatmapZoom(
+  layer: BaseLayer,
+  zoom: number,
+  mapMaxZoom: number
+): void {
+  if (!(layer instanceof Heatmap)) {
+    return;
+  }
+  const maxZoom: number = layer.get(HEAT_MAX_ZOOM) ?? mapMaxZoom;
+  const v = 1 / 2 ** Math.max(0, Math.min(maxZoom - zoom, 12));
+  const weight = Math.min((5 * v) / layer.get(HEAT_MAX), 1);
+  for (const feature of layer.getSource()?.getFeatures() ?? []) {
+    if (feature instanceof Feature) {
+      feature.set("weight", weight);
+    }
+  }
 }
 
 async function geoTiffLayer(item: MapItem): Promise<BaseLayer> {
