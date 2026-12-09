@@ -4,10 +4,8 @@ export interface Dem {
 }
 
 export async function openDem(url: string): Promise<Dem> {
-  // ponytail: the bare "geotiff" resolves to the untyped 1.0 copy hoisted by
-  // georaster. This path is the 3.x copy that ol uses. Replace it with
-  // "geotiff" when package.json lists geotiff@^3.
-  const { fromUrl } = await import("ol/node_modules/geotiff");
+  // geotiff is large, so the browser loads it at first use.
+  const { fromUrl } = await import("geotiff");
   // fromUrl reads with HTTP range requests: only the needed blocks load.
   const tiff = await fromUrl(url);
   // Image 0 is the full-resolution image; the overviews come after it.

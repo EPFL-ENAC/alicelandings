@@ -20,6 +20,7 @@
     "geoblaze": "^1.0.3",
     "georaster": "1.5.6",
     "georaster-layer-for-leaflet": "^3.5.0",
+    "geotiff": "^3.1.0-beta.0",
     "leaflet": "^1.7.1",
     "leaflet.browser.print": "^1.0.6",
     "leaflet.heat": "^0.2.0",
