@@ -10,9 +10,14 @@ import {
   runBench,
   startResolution,
 } from "@/spike/bench";
-import { Map } from "maplibre-gl";
+import { Map, setWorkerUrl } from "maplibre-gl";
+// MapLibre 6 ships its worker as a separate module. Vite must bundle it and
+// give its URL, or the worker fails to load in a production build.
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { onBeforeUnmount, onMounted, ref } from "vue";
+
+setWorkerUrl(workerUrl);
 
 const mapEl = ref<HTMLDivElement>();
 const out = ref<HTMLPreElement>();
