@@ -343,7 +343,7 @@ function createPattern(
   context.globalAlpha = defaultFillOpacity;
   draw(context);
   const pattern = context.createPattern(canvas, "repeat");
-  // ponytail: ratio read once; a pattern is not rebuilt if the window moves to
+  // Ratio read once; a pattern is not rebuilt if the window moves to
   // a screen with another devicePixelRatio (reload the styles to fix it).
   pattern?.setTransform(
     new DOMMatrix().scaleSelf(window.devicePixelRatio).rotateSelf(angle)

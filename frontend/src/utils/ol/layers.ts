@@ -92,7 +92,7 @@ async function toOlLayers(
       source: new TileWMS({
         url: item.url,
         attributions: o.attribution,
-        // ponytail: Leaflet's defaults, so the server gets the same request as
+        // Leaflet's defaults, so the server gets the same request as
         // from the former Leaflet map. Other Leaflet WMS options (extra params, uppercase) are not
         // carried: no item uses them.
         params: {
@@ -394,13 +394,13 @@ async function heatmapLayer(
     source: new VectorSource({ features }),
     // Both libraries stamp a disc of half-size radius + blur (simpleheat
     // `this._r = t + i`, ol `vec2(radius + blur) * 2.`), so the same numbers
-    // give the same reach. ponytail: the fall-off differs (canvas shadowBlur,
+    // give the same reach. The fall-off differs (canvas shadowBlur,
     // a gaussian, against a smoothstep ramp); no exact conversion exists.
     // The defaults are Leaflet's (simpleheat defaultRadius 25, blur `i||15`),
     // as ol's default radius is 8.
     radius: o.radius || 25,
     blur: o.blur || 15,
-    // ponytail: ol spaces the colors evenly; the stop positions of a custom
+    // Ol spaces the colors evenly; the stop positions of a custom
     // Leaflet gradient are lost.
     gradient: o.gradient
       ? Object.entries(o.gradient)
@@ -436,7 +436,7 @@ const HEAT_MAX_ZOOM = "ol:heatMaxZoom";
  * map's. All three are absolute zoom levels, as in Leaflet (the Swiss view
  * zoom counts from the map minZoom: add it). Call it when the layer is added
  * and when the zoom changes. No-op for
- * other layers. ponytail: leaflet.heat sums the points of a grid cell (radius
+ * other layers. Leaflet.heat sums the points of a grid cell (radius
  * / 2) and clips the sum to max; ol adds the point alphas, no clip.
  */
 export function setHeatmapZoom(
@@ -459,7 +459,7 @@ export function setHeatmapZoom(
 
 /**
  * Band 1 statistics, no-data value and EPSG code of a GeoTIFF, computed as
- * georaster did. ponytail: this reads the whole first image once to get the
+ * georaster did. This reads the whole first image once to get the
  * statistics, as georaster did; read the statistics written in the file
  * (GDAL_METADATA) if a large file loads too slowly.
  */
