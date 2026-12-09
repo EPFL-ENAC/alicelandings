@@ -95,18 +95,25 @@ const swiss = (baseLayer?.crs ?? props.defaultCrs).code === "EPSG:2056";
 const projection = swiss ? "EPSG:2056" : "EPSG:3857";
 
 // The props are read once, as WebMap.vue does.
+const minZoom = props.minZoom ?? 0;
+// Leaflet takes the largest maxZoom of its layers when the map has none
+// (Map.getMaxZoom): the base layer here. Else OpenLayers goes to 28.
+const maxZoom: number | undefined =
+  props.maxZoom ?? baseLayer?.options?.maxZoom;
 olMap = new OlMap({
   view: new View({
     projection,
     center: fromLonLat([props.center[1], props.center[0]], projection),
-    // With `resolutions`, an OpenLayers zoom is an index into the list, like
-    // the Leaflet zoom of an L.Proj.CRS (ol/View.js createResolutionConstraint).
-    resolutions: swiss ? swissResolutions : undefined,
-    zoom: props.zoom,
-    minZoom: props.minZoom,
-    // Leaflet takes the largest maxZoom of its layers when the map has none
-    // (Map.getMaxZoom): the base layer here. Else OpenLayers goes to 28.
-    maxZoom: props.maxZoom ?? baseLayer?.options?.maxZoom,
+    // With `resolutions`, OpenLayers ignores minZoom and maxZoom
+    // (ol/View.js createResolutionConstraint snaps to the whole list). So the
+    // view gets only the levels between the two limits, and its zoom counts
+    // from the first of them.
+    resolutions: swiss
+      ? swissResolutions.slice(minZoom, maxZoom && maxZoom + 1)
+      : undefined,
+    zoom: swiss ? (props.zoom ?? minZoom) - minZoom : props.zoom,
+    minZoom: swiss ? undefined : props.minZoom,
+    maxZoom: swiss ? undefined : maxZoom,
     // Leaflet snaps to whole zoom levels (zoomSnap 1).
     constrainResolution: true,
   }),
