@@ -27,6 +27,7 @@ import {
 import type BaseLayerOl from "ol/layer/Base";
 import LayerGroup from "ol/layer/Group";
 import "ol/ol.css";
+import type { Pixel } from "ol/pixel";
 import { fromLonLat, toLonLat, transform } from "ol/proj";
 import {
   nextTick,
@@ -109,7 +110,10 @@ olMap = new OlMap({
     // view gets only the levels between the two limits, and its zoom counts
     // from the first of them.
     resolutions: swiss
-      ? swissResolutions.slice(minZoom, maxZoom && maxZoom + 1)
+      ? swissResolutions.slice(
+          minZoom,
+          maxZoom === undefined ? undefined : maxZoom + 1
+        )
       : undefined,
     zoom: swiss ? (props.zoom ?? minZoom) - minZoom : props.zoom,
     minZoom: swiss ? undefined : props.minZoom,
@@ -151,28 +155,63 @@ function printControl(): Control {
  * layers (heat map, GeoTIFF) print only if the browser keeps their canvas.
  */
 async function printMap(): Promise<void> {
+  const root = document.documentElement;
+  let done = false;
+  // Some browsers do not block in window.print(): the page goes back to
+  // normal on afterprint. ponytail: if afterprint never comes, the next
+  // pointerdown on the page does it, so that the class cannot stay.
+  const finish = (): void => {
+    if (done) {
+      return;
+    }
+    done = true;
+    window.removeEventListener("afterprint", finish);
+    window.removeEventListener("pointerdown", finish);
+    root.classList.remove("ol-map-printing");
+    printing.value = false;
+    nextTick(() => olMap?.updateSize());
+  };
   printing.value = true;
-  document.documentElement.classList.add("ol-map-printing");
-  await nextTick();
-  olMap?.updateSize();
-  olMap?.renderSync();
-  // Blocks until the dialog closes.
-  window.print();
-  document.documentElement.classList.remove("ol-map-printing");
-  printing.value = false;
-  await nextTick();
-  olMap?.updateSize();
+  root.classList.add("ol-map-printing");
+  let opened = false;
+  try {
+    await nextTick();
+    olMap?.updateSize();
+    olMap?.renderSync();
+    window.addEventListener("afterprint", finish);
+    window.print();
+    opened = true;
+  } finally {
+    if (!opened) {
+      finish();
+    } else if (!done) {
+      window.addEventListener("pointerdown", finish);
+    }
+  }
 }
+
+// The Swiss view zoom counts from minZoom (see `resolutions` above); heat map
+// options and Leaflet count from the first Swiss level.
+const zoomOffset = swiss ? minZoom : 0;
+// The absolute zoom the heat maps were weighed for.
+let heatZoom: number | undefined = undefined;
+
 // leaflet.heat weighs its points by the map zoom: follow the view.
 function heatmapZoom(layer: BaseLayerOl): void {
   const view = olMap?.getView();
   if (view) {
-    setHeatmapZoom(layer, view.getZoom() ?? 0, view.getMaxZoom());
+    heatZoom = Math.round(view.getZoom() ?? 0) + zoomOffset;
+    setHeatmapZoom(layer, heatZoom, view.getMaxZoom() + zoomOffset);
   }
 }
-olMap
-  ?.getView()
-  .on("change:resolution", () => olMap?.getAllLayers().forEach(heatmapZoom));
+// change:resolution fires on each frame of a zoom animation, and each new
+// weight rebuilds the WebGL buffers: only a new whole zoom level counts.
+olMap?.getView().on("change:resolution", () => {
+  const zoom = olMap?.getView().getZoom() ?? 0;
+  if (Math.round(zoom) + zoomOffset !== heatZoom) {
+    olMap?.getAllLayers().forEach(heatmapZoom);
+  }
+});
 
 // ponytail: no layer switcher, add one when there is more than one base layer.
 if (baseLayer?.url) {
@@ -215,14 +254,19 @@ olMap?.on("pointermove", async (event) => {
   }
 });
 
-olMap?.getViewport()?.addEventListener("pointerleave", () => {
+olMap?.getViewport()?.addEventListener("pointerleave", (event) => {
   pointermoveId++;
   coordinates.value?.replaceChildren();
-  showPopup(undefined);
+  // A touch pointer leaves the viewport when the finger lifts, so a tap must
+  // keep the popup that singleclick opens.
+  if (event.pointerType !== "touch") {
+    showPopup(undefined);
+  }
 });
 
 // The popup of the feature under the pointer: Leaflet opens it on mouseover
 // and closes it on mouseout (MapItem.getGeoJsonLayer), with autoPan false.
+// A touch screen has no hover: a tap (singleclick) opens it too.
 const popupElement = document.createElement("div");
 popupElement.className = "ol-popup";
 const popup = new Overlay({
@@ -238,16 +282,26 @@ olMap?.on("pointermove", (event) => {
     showPopup(undefined);
     return;
   }
-  // The topmost feature first.
-  const features = event.map.getFeaturesAtPixel(event.pixel, {
-    hitTolerance: 3,
-  });
+  const features = featuresAt(event.pixel);
   showPopup(features.find((feature) => popupHtmlOf(feature)));
   // As .leaflet-interactive: a hand over every shape, icon and label.
   if (target.value) {
     target.value.style.cursor = features.length ? "pointer" : "";
   }
 });
+
+olMap?.on("singleclick", (event) =>
+  showPopup(featuresAt(event.pixel).find((feature) => popupHtmlOf(feature)))
+);
+
+/** The features at a pixel, the topmost first. */
+function featuresAt(pixel: Pixel): FeatureLike[] {
+  return (
+    olMap?.getFeaturesAtPixel(pixel, {
+      hitTolerance: 3,
+    }) ?? []
+  );
+}
 
 function showPopup(feature: FeatureLike | undefined): void {
   if (feature === popupFeature) {
@@ -319,7 +373,11 @@ function centroid(ring: Coordinate[] | undefined): Coordinate | undefined {
 
 onMounted(() => olMap?.setTarget(target.value ?? undefined));
 onUnmounted(() => {
-  olMap?.setTarget(undefined);
+  // A layer frees its renderer (and a WebGL canvas) only when disposed; the
+  // map dispose (ol/Map.js disposeInternal) clears controls, interactions and
+  // overlays and sets no target, but leaves the layers.
+  olMap?.getAllLayers().forEach((layer) => layer.dispose());
+  olMap?.dispose();
   olMap = undefined;
 });
 
@@ -364,19 +422,28 @@ watch(
           zIndex: item.zIndex,
         });
         olMap?.addLayer(layerGroup);
-        return Promise.all(
-          item.children.map((child) =>
-            // T4: heat map and GeoTIFF throw "not migrated yet".
-            toOlLayer(child, projection)
-              .then((children) => {
-                layerGroup.getLayers().extend(children);
-                children.forEach(heatmapZoom);
-                setZIndex(layerGroup, layerGroup.getZIndex() ?? 0);
-              })
-              // One layer that fails to load must not stop the other layers.
-              .catch((error) => console.error(item.id, error))
-          )
-        );
+        // All children first, then in declaration order: the draw order does
+        // not depend on which file loads first.
+        return Promise.allSettled(
+          item.children.map((child) => toOlLayer(child, projection))
+        ).then((results) => {
+          const children = results.flatMap((result) => {
+            // One layer that fails to load must not stop the other layers.
+            if (result.status === "rejected") {
+              console.error(item.id, result.reason);
+              return [];
+            }
+            return result.value;
+          });
+          // The item was deleted while it loaded.
+          if (!layers.some((layer) => layer.layerGroup === layerGroup)) {
+            children.forEach((child) => child.dispose());
+            return;
+          }
+          layerGroup.getLayers().extend(children);
+          children.forEach(heatmapZoom);
+          setZIndex(layerGroup, layerGroup.getZIndex() ?? 0);
+        });
       });
     loading.value = true;
     Promise.all(newLayers).finally(() => (loading.value = false));
@@ -413,6 +480,9 @@ function setZIndex(layerGroup: LayerGroup, zIndex: number): void {
 function deleteLayer(id: string): void {
   const [layer, index] = getLayer(id);
   olMap?.removeLayer(layer.layerGroup);
+  // removeLayer keeps the layer renderers (and their WebGL canvas).
+  layer.layerGroup.getLayers().forEach((child) => child.dispose());
+  layer.layerGroup.dispose();
   layers.splice(index, 1);
 }
 
