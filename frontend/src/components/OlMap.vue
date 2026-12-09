@@ -8,8 +8,7 @@ import {
   toOlLayer,
 } from "@/utils/ol/layers";
 import { registerProjections, swissResolutions } from "@/utils/ol/projection";
-import { BaseLayer, MapGroupItem, TileMapItem } from "@/utils/webMap";
-import { CRS } from "leaflet";
+import { BaseLayer, MapCrs, MapGroupItem, TileMapItem } from "@/utils/webMap";
 import type { FeatureLike } from "ol/Feature";
 import OlMap from "ol/Map";
 import Overlay from "ol/Overlay";
@@ -41,7 +40,7 @@ import {
 
 const props = withDefaults(
   defineProps<{
-    defaultCrs?: CRS;
+    defaultCrs?: MapCrs;
     baseLayers?: BaseLayer[];
     center?: [number, number];
     dems?: string[];
@@ -52,7 +51,7 @@ const props = withDefaults(
     printable?: boolean;
   }>(),
   {
-    defaultCrs: () => CRS.EPSG3857,
+    defaultCrs: () => ({ code: "EPSG:3857" }),
     baseLayers: () => [],
     center: () => [0, 0],
     dems: () => [],

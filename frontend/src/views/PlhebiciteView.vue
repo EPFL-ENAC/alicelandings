@@ -38,7 +38,6 @@ import {
   mdiSquareOutline,
 } from "@mdi/js";
 import { chain, random } from "lodash";
-import "proj4leaflet";
 import { onMounted, ref, shallowRef, watch } from "vue";
 
 const appStore = useAppStore();
@@ -49,7 +48,7 @@ const webMap = ref<{
   moveLayerToFront(id: string): void;
 }>();
 const zoom = ref<number>(22);
-// shallowRef: the items hold Leaflet objects, which must not become reactive.
+// shallowRef: the items hold class instances, which need not become reactive.
 const selectedTreeviewItems = shallowRef<TreeviewItem<Layer>[][]>([]);
 const openedCategoryIds = ref<CategoryId[]>(["mapping"]);
 const mapItems = shallowRef<MapGroupItem[]>([]);
