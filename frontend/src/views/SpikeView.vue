@@ -3,7 +3,7 @@
 import {
   centerLv95,
   dataUrl,
-  routeUrls,
+  loadRoutes,
   runBench,
   startResolution,
 } from "@/spike/bench";
@@ -72,14 +72,10 @@ onMounted(async () => {
 
   const start = performance.now();
   const format = new GeoJSON();
-  const sources = await Promise.all(
-    routeUrls.map(async (url) => {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`${url}: ${res.status}`);
-      return new VectorSource({
-        features: format.readFeatures(await res.json()),
-      });
-    })
+  const loaded = await loadRoutes("EPSG:2056");
+  const sources = loaded.collections.map(
+    (collection) =>
+      new VectorSource({ features: format.readFeatures(collection) })
   );
   let shapes = 0;
   for (const source of sources) {
