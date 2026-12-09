@@ -9,7 +9,15 @@
       rel="stylesheet"
       href="https://www.epfl.ch/css/epfl-cookie-consent.css"
     />
-    <script src="https://www.epfl.ch/js/epfl-cookie-consent.js"></script>
+    <script defer src="https://www.epfl.ch/js/epfl-cookie-consent.js"></script>
+    <!-- The text font, so that the browser fetches it before the CSS asks. -->
+    <link
+      rel="preload"
+      href="/fonts/Akzidenz-Grotesk-Pro/AkzidenzGroteskPro-Regular.otf"
+      as="font"
+      type="font/otf"
+      crossorigin
+    />
   </head>
   <body>
     <noscript>

@@ -3,6 +3,7 @@ $alice-font-family: "Akzidenz-Grotesk Pro";
   font-family: $alice-font-family;
   src: url("/fonts/Akzidenz-Grotesk-Pro/AkzidenzGroteskPro-Regular.otf")
     format("opentype");
+  font-display: swap;
   font-weight: normal;
   font-style: normal;
 }
@@ -10,6 +11,7 @@ $alice-font-family: "Akzidenz-Grotesk Pro";
   font-family: $alice-font-family;
   src: url("/fonts/Akzidenz-Grotesk-Pro/AkzidenzGroteskPro-It.otf")
     format("opentype");
+  font-display: swap;
   font-weight: normal;
   font-style: italic;
 }
@@ -17,6 +19,7 @@ $alice-font-family: "Akzidenz-Grotesk Pro";
   font-family: $alice-font-family;
   src: url("/fonts/Akzidenz-Grotesk-Pro/AkzidenzGroteskPro-Bold.otf")
     format("opentype");
+  font-display: swap;
   font-weight: bold;
   font-style: normal;
 }
@@ -24,6 +27,7 @@ $alice-font-family: "Akzidenz-Grotesk Pro";
   font-family: $alice-font-family;
   src: url("/fonts/Akzidenz-Grotesk-Pro/AkzidenzGroteskPro-BoldIt.otf")
     format("opentype");
+  font-display: swap;
   font-weight: bold;
   font-style: italic;
 }
