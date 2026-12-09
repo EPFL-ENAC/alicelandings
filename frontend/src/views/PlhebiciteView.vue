@@ -39,10 +39,20 @@ import {
 } from "@mdi/js";
 import { chain, random } from "lodash";
 import "proj4leaflet";
-import { onMounted, ref, shallowRef, watch } from "vue";
+import { defineAsyncComponent, onMounted, ref, shallowRef, watch } from "vue";
 
 const appStore = useAppStore();
-const webMap = ref<InstanceType<typeof WebMap>>();
+// ?map=ol shows the OpenLayers map, while both maps run side by side.
+const MapComponent =
+  new URLSearchParams(location.search).get("map") === "ol"
+    ? defineAsyncComponent(() => import("@/components/OlMap.vue"))
+    : WebMap;
+// What WebMap.vue and OlMap.vue both expose.
+const webMap = ref<{
+  deleteLayer(id: string): void;
+  getLayers(): { id: string; zIndex: number }[];
+  moveLayerToFront(id: string): void;
+}>();
 const zoom = ref<number>(22);
 // shallowRef: the items hold Leaflet objects, which must not become reactive.
 const selectedTreeviewItems = shallowRef<TreeviewItem<Layer>[][]>([]);
@@ -635,7 +645,8 @@ watch(selectedTreeviewItems, async (value) => {
       </div>
       <v-divider vertical />
       <div class="flex-grow-1 d-flex flex-column">
-        <web-map
+        <component
+          :is="MapComponent"
           ref="webMap"
           :center="center"
           :base-layers="baseLayers"
