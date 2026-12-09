@@ -15,7 +15,7 @@ export type OlStyleFunction = (
 
 /**
  * The Leaflet path options that the SLD gives. The caller may pass the same
- * options as `getPointToLayer` took (`UrlMapItem.option.pathOptions`).
+ * options as `UrlMapItem.option.pathOptions`.
  */
 export interface SldPathOptions {
   stroke?: boolean;
@@ -33,13 +33,13 @@ export interface SldPathOptions {
 
 type PathOptions = SldPathOptions & { fillPattern?: CanvasPattern };
 
-// ponytail: copied from leaflet-sld.ts, which the last migration ticket deletes
+// As the former Leaflet SLD reader.
 const namespaces: Record<string, string> = {
   ogc: "http://www.opengis.net/ogc",
   se: "http://www.opengis.net/se",
 };
 
-// ponytail: copied from leaflet-sld.ts, which the last migration ticket deletes
+// As the former Leaflet SLD reader.
 /** Runs an XPath expression: every match, or only the first if `single`. */
 function select(
   expression: string,
@@ -64,7 +64,7 @@ function select(
   );
 }
 
-// ponytail: copied from leaflet-sld.ts, which the last migration ticket deletes
+// As the former Leaflet SLD reader.
 function getText(expression: string, node: Node): string | undefined {
   return (
     (select(`${expression}/text()`, node, true) as Text | undefined)
@@ -72,13 +72,13 @@ function getText(expression: string, node: Node): string | undefined {
   );
 }
 
-// ponytail: copied from leaflet-sld.ts, which the last migration ticket deletes
+// As the former Leaflet SLD reader.
 function getNumber(expression: string, node: Node): number | undefined {
   const text = getText(expression, node);
   return text === undefined ? undefined : Number(text);
 }
 
-// ponytail: copied from leaflet-sld.ts, which the last migration ticket deletes
+// As the former Leaflet SLD reader.
 function getNumberOrText(
   expression: string,
   node: Node
@@ -150,9 +150,9 @@ const defaultTextColor = "#222";
 
 /**
  * Turn the text of an SLD file into an OpenLayers style function.
- * It replaces `getStyle` and `getPointToLayer` of `utils/leaflet-sld.ts`.
+ * It replaces the SLD reader of the former Leaflet map.
  * With no text, it gives `undefined`, and the layer uses its default style.
- * `pointOptions` are the options `getPointToLayer` took as second argument.
+ * `pointOptions` (the item path options) win over the SLD point options.
  */
 export function getOlStyle(
   sld?: string,
@@ -168,8 +168,8 @@ export function getOlStyle(
       rule.style = toStyle(rule.options);
     }
   }
-  // Points: built now, as webMap.ts calls getPointToLayer whenever the layer
-  // has a style. A bad PointSymbolizer then throws here, at load, and only
+  // Points: built now, as the former Leaflet map built them whenever the
+  // layer had a style. A bad PointSymbolizer then throws here, at load, and only
   // this layer fails; in the style function it would stop the whole map.
   const point = getPointStyle(doc, pointOptions);
   return (feature) => {
@@ -264,7 +264,7 @@ function getPathOptions(ruleNode: Node): PathOptions {
   );
   switch (wellKnownName) {
     case "circle": {
-      // Same geometry as the L.PatternCircle in a L.Pattern of leaflet-sld.ts.
+      // Same geometry as the pattern circle of the former Leaflet map.
       const size = getNumber("./se:Size", graphicNode) ?? 1;
       const fillColor = getText(
         "./se:Mark/se:Fill/se:SvgParameter[@name='fill']",
@@ -456,7 +456,7 @@ type PointStyle = (
   properties: Record<string, unknown>
 ) => Style | undefined;
 
-/** The port of `getPointToLayer`: the first PointSymbolizer, or a label. */
+/** The point style: the first PointSymbolizer, or a label. */
 function getPointStyle(
   doc: Document,
   options?: SldPathOptions

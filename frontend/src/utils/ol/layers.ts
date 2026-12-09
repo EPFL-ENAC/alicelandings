@@ -36,8 +36,8 @@ import TileGrid from "ol/tilegrid/TileGrid";
 import { parseZip } from "shpjs";
 
 // The look of a Leaflet path with default options (L.Path): a file with no
-// style file draws the same on both maps.
-const leafletDefault = [
+// style file draws as on the former Leaflet map.
+const pathDefault = [
   new Style({
     stroke: new Stroke({ color: "#3388ff", width: 3 }),
     fill: new Fill({ color: "rgba(51, 136, 255, 0.2)" }),
@@ -48,7 +48,7 @@ const leafletDefault = [
     }),
   }),
 ];
-const leafletDefaultStyle = () => leafletDefault;
+const pathDefaultStyle = () => pathDefault;
 
 /**
  * Layer property: the Leaflet pane level of the layer. OpenLayers draws layer
@@ -63,7 +63,7 @@ export const OVERLAY_LEVEL = 1;
 export const MARKER_LEVEL = 2;
 
 /**
- * The OpenLayers layers of a map item. They do the same as `MapItem.getLayer`.
+ * The OpenLayers layers of a map item, drawn as the former Leaflet map drew them.
  * Each layer has its `LEVEL`. Popups: `popupHtmlOf` and `popupAnchorOf` give
  * them for each feature; the map shows them.
  */
@@ -92,8 +92,8 @@ async function toOlLayers(
       source: new TileWMS({
         url: item.url,
         attributions: o.attribution,
-        // ponytail: Leaflet's defaults, so both maps ask the server the same
-        // thing. Other Leaflet WMS options (extra params, uppercase) are not
+        // ponytail: Leaflet's defaults, so the server gets the same request as
+        // from the former Leaflet map. Other Leaflet WMS options (extra params, uppercase) are not
         // carried: no item uses them.
         params: {
           LAYERS: o.layers ?? "",
@@ -189,7 +189,7 @@ async function vectorLayer(
   for (const feature of features) {
     const type = feature.getGeometry()?.getType();
     const extras: FeatureExtras = {};
-    // As pointToLayer in MapItem.getGeoJsonLayer: the icon wins over the SLD
+    // As pointToLayer in the former Leaflet map: the icon wins over the SLD
     // point style. A feature style wins over the layer style in OpenLayers.
     if (getIconOptions && (type === "Point" || type === "MultiPoint")) {
       const options = getIconOptions(
@@ -210,8 +210,8 @@ async function vectorLayer(
     featureExtras.set(feature, extras);
   }
   const source = new VectorSource({ features });
-  // As getPointToLayer(styleText, this.option?.pathOptions) in webMap.ts: the
-  // item options (e.g. fillOpacity 0.66) win over the SLD point options.
+  // As in the former Leaflet map: the item options (e.g. fillOpacity 0.66)
+  // win over the SLD point options.
   const sld = getOlStyle(await item.style(), item.option?.pathOptions);
   // Without SLD, a shape gets the default look of a Leaflet path.
   const style: OlStyleFunction | undefined =
@@ -219,12 +219,10 @@ async function vectorLayer(
       ? (feature, resolution) =>
           (feature instanceof Feature
             ? featureExtras.get(feature)?.iconStyle
-            : undefined) ?? (sld ?? leafletDefaultStyle)(feature, resolution)
+            : undefined) ?? (sld ?? pathDefaultStyle)(feature, resolution)
       : undefined;
   if (!style) {
-    return [
-      [OVERLAY_LEVEL, new VectorLayer({ source, style: leafletDefault })],
-    ];
+    return [[OVERLAY_LEVEL, new VectorLayer({ source, style: pathDefault })]];
   }
   // One source, two layers: shapes in the overlay pane, icons and labels in
   // the marker pane. Both layers hit the same features, so popups still work.
@@ -266,7 +264,7 @@ export function popupAnchorOf(
 
 /**
  * The popup HTML of the feature properties (without geometry), as
- * MapItem.getGeoJsonLayer makes it. Undefined without popup or text.
+ * the former Leaflet map made it. Undefined without popup or text.
  */
 export function popupHtml(
   popup: MapItem["popup"],
@@ -433,7 +431,7 @@ const HEAT_MAX_ZOOM = "ol:heatMaxZoom";
 
 /**
  * Give each point of a heat map the weight of leaflet.heat `_redraw` at this
- * view zoom: intensity (5, see HeatmapMapItem) * v / max, with
+ * view zoom: intensity (5, as the former Leaflet map gave each point) * v / max, with
  * v = 1 / 2^clamp(maxZoom - zoom, 0, 12) and maxZoom the option, else the
  * map's. All three are absolute zoom levels, as in Leaflet (the Swiss view
  * zoom counts from the map minZoom: add it). Call it when the layer is added

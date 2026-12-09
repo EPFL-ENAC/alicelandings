@@ -27,7 +27,7 @@ export async function openDem(url: string): Promise<Dem> {
         interleave: false,
       });
       const value = Number(band[0]);
-      // 0 means no data, as in WebMap.vue. NaN is no data too.
+      // 0 means no data, as in the former Leaflet map. NaN is no data too.
       return !value || value === noData ? null : value;
     },
   };

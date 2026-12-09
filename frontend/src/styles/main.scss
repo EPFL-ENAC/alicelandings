@@ -7,11 +7,6 @@ html {
   height: 100%;
 }
 
-// override .v-application ul, .v-application ol
-.v-application ul.browser-print-holder {
-  padding-left: 0px;
-}
-
 .btn-left {
   > .v-btn__content {
     justify-content: start;
