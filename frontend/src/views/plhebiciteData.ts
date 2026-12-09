@@ -1,18 +1,17 @@
 // The layers, legends and map setup of the Plhebicite view.
-import { HeatLayerOptions } from "@/plugins/leaflet-heat";
-import { EPSG_2056, swisstopoCrs, tileLayerProps } from "@/utils/leaflet";
+import { swissOrigin, swissResolutions } from "@/utils/ol/projection";
+import type { SldPathOptions } from "@/utils/ol/sld";
 import { getBooleanFromString } from "@/utils/utils";
-import { BaseLayer } from "@/utils/webMap";
-import { Feature } from "geojson";
-import L, {
-  Bounds,
+import {
+  BaseLayer,
+  boundsOf,
+  HeatLayerOptions,
   IconOptions,
-  PathOptions,
-  point,
-  Proj,
+  MapCrs,
   TileLayerOptions,
-} from "leaflet";
-import "proj4leaflet";
+  tileLayerProps,
+} from "@/utils/webMap";
+import { Feature } from "geojson";
 
 export type CategoryId = "mapping" | "atlas" | "environment";
 
@@ -38,14 +37,14 @@ export interface UrlLayerItem {
   url: string;
   popup?: string | ((properties: Record<string, string>) => string | undefined);
   style?: boolean | string;
-  options?: PathOptions;
+  options?: SldPathOptions;
   getIconOptions?: (feature: Feature) => IconOptions;
 }
 export interface TileLayerItem {
   type: "tile";
   url: string;
   options?: TileLayerOptions;
-  crs?: Proj.CRS;
+  crs?: MapCrs;
 }
 export interface HeatmapLayerItem {
   type: "heatmap";
@@ -81,7 +80,7 @@ function getInterviewChildren(id: string, voiceCallout = true): Layer[] {
           getIconOptions: function (feature: Feature): IconOptions {
             const properties = feature.properties as Record<string, string>;
             const farAway = properties["far_away"];
-            const popupAnchor = point(186, 0);
+            const popupAnchor: [number, number] = [186, 0];
             switch (farAway) {
               case "false":
                 return {
@@ -142,18 +141,19 @@ function getInterviewChildren(id: string, voiceCallout = true): Layer[] {
         {
           type: "tile",
           url: `interview/horizons/int_${id}_horizons/{z}/{x}/{y}.png`,
-          crs: new L.Proj.CRS("EPSG:2056", EPSG_2056, {
+          crs: {
+            code: "EPSG:2056",
             origin: [2493710.47854159307, 1121568.0334584068],
             resolutions: [
               27.0666760742400001, 13.5333380371200001, 6.76666901856000003,
               3.38333450928000001, 1.69166725464000001, 0.845833627320000003,
               0.422916813660000002,
             ],
-            bounds: new Bounds(
+            bounds: boundsOf(
               [2493710.47854159307, 1121568.0334584068],
               [2499704.47854159633, 1115574.03345840354]
             ),
-          }),
+          },
         },
       ],
     },
@@ -186,18 +186,19 @@ function getAtlasChildren(
     cadreItems.push({
       type: "tile",
       url: `atlas/cadre/atlas_${id}_${name}_cadre/{z}/{x}/{y}.png`,
-      crs: new L.Proj.CRS("EPSG:2056", EPSG_2056, {
+      crs: {
+        code: "EPSG:2056",
         origin: [2491284.74821705418, 1123583.5241703114],
         resolutions: [
           72.1788214780160047, 36.0894107390080023, 18.0447053695040012,
           9.02235268475200058, 4.51117634237600029, 2.25558817118800015,
           1.12779408559400007, 0.563897042797000037,
         ],
-        bounds: new Bounds(
+        bounds: boundsOf(
           [2491284.74821705418, 1123583.5241703114],
           [2501274.74822724564, 1113593.5241601197]
         ),
-      }),
+      },
     });
   }
   const figureItems: LayerItem[] = [];
@@ -217,18 +218,19 @@ function getAtlasChildren(
     figureItems.push({
       type: "tile",
       url: `atlas/figure/atlas_${id}_${name}_figure/{z}/{x}/{y}.png`,
-      crs: new L.Proj.CRS("EPSG:2056", EPSG_2056, {
+      crs: {
+        code: "EPSG:2056",
         origin: [2491284.74821705418, 1123583.5241703114],
         resolutions: [
           72.1788214780160047, 36.0894107390080023, 18.0447053695040012,
           9.02235268475200058, 4.51117634237600029, 2.25558817118800015,
           1.12779408559400007, 0.563897042797000037,
         ],
-        bounds: new Bounds(
+        bounds: boundsOf(
           [2491284.74821705418, 1123583.5241703114],
           [2501274.74822724564, 1113593.5241601197]
         ),
-      }),
+      },
     });
   }
   return [
@@ -278,7 +280,12 @@ export const baseLayers: BaseLayer[] = [
     options: {
       maxZoom: 27,
     },
-    crs: swisstopoCrs,
+    // The swisstopo WMTS grid.
+    crs: {
+      code: "EPSG:2056",
+      origin: swissOrigin,
+      resolutions: swissResolutions,
+    },
   },
 ];
 export const center: [number, number] = [46.2107, 6.0946];
@@ -437,18 +444,19 @@ export const categories: Category[] = [
                   {
                     type: "tile",
                     url: "atlas/analyses/mobility_index/20220614_hexa_range_code_grid_tot_vn_2056_v17_shp_df_weighted_20210917_ALL/{z}/{x}/{y}.png",
-                    crs: new L.Proj.CRS("EPSG:2056", EPSG_2056, {
+                    crs: {
+                      code: "EPSG:2056",
                       origin: [2493617.3434664933, 1120234.04876646609],
                       resolutions: [
                         24.8222344368640009, 12.4111172184320004,
                         6.20555860921600022, 3.10277930460800011,
                         1.55138965230400006,
                       ],
-                      bounds: new Bounds(
+                      bounds: boundsOf(
                         [2493617.3434664933, 1120234.04876646609],
                         [2499058.06697712326, 1116386.60242875223]
                       ),
-                    }),
+                    },
                   },
                 ],
               },
@@ -713,18 +721,19 @@ export const categories: Category[] = [
           {
             type: "tile",
             url: "general/basemap/general_basemap/{z}/{x}/{y}.png",
-            crs: new L.Proj.CRS("EPSG:2056", EPSG_2056, {
+            crs: {
+              code: "EPSG:2056",
               origin: [2491284.60725472914, 1123583.6651326362],
               resolutions: [
                 54.1325883203840021, 27.0662941601920011, 13.5331470800960005,
                 6.76657354004800027, 3.38328677002400013, 1.69164338501200007,
                 0.845821692506000034,
               ],
-              bounds: new Bounds(
+              bounds: boundsOf(
                 [2491284.60725472914, 1123583.6651326362],
                 [2501274.60726491734, 1113593.66512244777]
               ),
-            }),
+            },
           },
         ],
       },

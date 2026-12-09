@@ -1,32 +1,159 @@
-import { HeatLayerOptions } from "@/plugins/leaflet-heat";
-import { RasterTileLayer, TileLayerProp } from "@/utils/leaflet";
-import { getPointToLayer, getStyle } from "@/utils/leaflet-sld";
+import type { SldPathOptions } from "@/utils/ol/sld";
 import { Color } from "@/utils/vuetify";
-import interpolate from "color-interpolate";
-import { Feature, FeatureCollection } from "geojson";
-import type { GeoRaster } from "georaster-layer-for-leaflet";
-import L, {
-  CRS,
-  GeoJSON,
-  GridLayer,
-  IconOptions,
-  LayerGroup,
-  PathOptions,
-  Proj,
-  TileLayer,
-  TileLayerOptions,
-  WMSOptions,
-  icon,
-  marker,
-  tileLayer,
-} from "leaflet";
-import "leaflet.browser.print/dist/leaflet.browser.print.min.js";
-import "leaflet.heat";
-import { escape, mapValues } from "lodash";
-import "proj4leaflet";
-import { Proj4GeoJSONFeature } from "proj4leaflet";
-import { parseZip } from "shpjs";
-import colors from "vuetify/util/colors";
+import { Feature } from "geojson";
+
+/**
+ * A tile grid, as the data gives it: the projection code and, for a tile
+ * pyramid, its origin (top left), resolutions and bounds.
+ */
+export interface MapCrs {
+  code: string;
+  origin?: [number, number];
+  resolutions?: number[];
+  /** [minX, minY, maxX, maxY]: use `boundsOf`. */
+  bounds?: [number, number, number, number];
+}
+
+/**
+ * The bounds of two corners in any order, as [minX, minY, maxX, maxY]. The
+ * data gives top left then bottom right: unsorted, the pyramid disappears.
+ */
+export function boundsOf(
+  a: [number, number],
+  b: [number, number]
+): [number, number, number, number] {
+  return [
+    Math.min(a[0], b[0]),
+    Math.min(a[1], b[1]),
+    Math.max(a[0], b[0]),
+    Math.max(a[1], b[1]),
+  ];
+}
+
+/** An icon of a point, in CSS pixels. */
+export interface IconOptions {
+  iconUrl: string;
+  iconSize?: [number, number];
+  iconAnchor?: [number, number];
+  popupAnchor?: [number, number];
+}
+
+export interface TileLayerOptions {
+  attribution?: string;
+  maxZoom?: number;
+  maxNativeZoom?: number;
+  opacity?: number;
+  subdomains?: string;
+  /** The tile y goes up from the bottom. */
+  tms?: boolean;
+}
+
+export interface WmsOptions {
+  layers?: string;
+  format?: string;
+  transparent?: boolean;
+  version?: string;
+  styles?: string;
+  opacity?: number;
+  attribution?: string;
+}
+
+/** The options of https://github.com/Leaflet/Leaflet.heat, which the heat map reproduces. */
+export interface HeatLayerOptions {
+  minOpacity?: number;
+  maxZoom?: number;
+  max?: number;
+  radius?: number;
+  blur?: number;
+  gradient?: Record<number, string>;
+}
+
+export interface TileLayerProp {
+  url: string;
+  options?: TileLayerOptions;
+}
+
+// https://api3.geo.admin.ch/services/sdiservices.html#gettile
+const swisstopoSubdomains = "0123456789";
+const swisstopoAttribution =
+  '&copy; <a target="_blank" rel="noopener noreferrer" href="https://www.swisstopo.admin.ch/en/home.html">swisstopo</a>';
+
+export const tileLayerProps: Record<
+  | "openStreetMap"
+  | "swisstopo_pixelkarte_farbe"
+  | "swisstopo_pixelkarte_grau"
+  | "swisstopo_landeskarte_farbe"
+  | "swisstopo_landeskarte_grau"
+  | "swisstopo_photo"
+  | "swisstopo_pixelkarte_farbe_2056"
+  | "swisstopo_photo_2056",
+  TileLayerProp
+> = {
+  openStreetMap: {
+    url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    options: {
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+    },
+  },
+  swisstopo_pixelkarte_farbe: {
+    url: "https://wmts{s}.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg",
+    options: {
+      attribution: swisstopoAttribution,
+      maxZoom: 19,
+      subdomains: swisstopoSubdomains,
+    },
+  },
+  swisstopo_pixelkarte_grau: {
+    url: "https://wmts{s}.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-grau/default/current/3857/{z}/{x}/{y}.jpeg",
+    options: {
+      attribution: swisstopoAttribution,
+      maxZoom: 19,
+      subdomains: swisstopoSubdomains,
+    },
+  },
+  swisstopo_landeskarte_farbe: {
+    url: "https://wmts{s}.geo.admin.ch/1.0.0/ch.swisstopo.landeskarte-farbe-10/default/current/3857/{z}/{x}/{y}.png",
+    options: {
+      attribution: swisstopoAttribution,
+      maxZoom: 19,
+      subdomains: swisstopoSubdomains,
+    },
+  },
+  swisstopo_landeskarte_grau: {
+    url: "https://wmts{s}.geo.admin.ch/1.0.0/ch.swisstopo.landeskarte-grau-10/default/current/3857/{z}/{x}/{y}.png",
+    options: {
+      attribution: swisstopoAttribution,
+      maxZoom: 19,
+      subdomains: swisstopoSubdomains,
+    },
+  },
+  swisstopo_photo: {
+    url: "https://wmts{s}.geo.admin.ch/1.0.0/ch.swisstopo.swissimage-product/default/current/3857/{z}/{x}/{y}.jpeg",
+    options: {
+      attribution: swisstopoAttribution,
+      maxZoom: 19, // 20
+      subdomains: swisstopoSubdomains,
+    },
+  },
+  swisstopo_pixelkarte_farbe_2056: {
+    url: "https://wmts{s}.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/2056/{z}/{x}/{y}.jpeg",
+    options: {
+      attribution: swisstopoAttribution,
+      maxZoom: 27,
+      subdomains: swisstopoSubdomains,
+    },
+  },
+  swisstopo_photo_2056: {
+    url: "https://wmts{s}.geo.admin.ch/1.0.0/ch.swisstopo.swissimage-product/default/current/2056/{z}/{x}/{y}.jpeg",
+    options: {
+      attribution: swisstopoAttribution,
+      maxZoom: 27,
+      subdomains: swisstopoSubdomains,
+    },
+  },
+};
 
 export interface MapGroupItem {
   id: string;
@@ -38,12 +165,13 @@ interface MapItemOption {
   color?: Color;
   popup?: string | ((properties: Record<string, string>) => string | undefined);
   styleUrl?: string;
-  pathOptions?: PathOptions;
+  pathOptions?: SldPathOptions;
   getIconOptions?: (feature: Feature) => IconOptions;
 }
 
+/** A layer of the map, as data: `toOlLayer` in utils/ol/layers.ts draws it. */
 export abstract class MapItem {
-  constructor(protected option?: MapItemOption) {}
+  constructor(readonly option?: MapItemOption) {}
 
   get color(): Color | undefined {
     return this.option?.color;
@@ -74,113 +202,7 @@ export abstract class MapItem {
   abstract get mimeType(): string;
   abstract get filename(): string;
   abstract arrayBuffer(): Promise<ArrayBuffer>;
-  abstract geoRaster(): Promise<ExtendedGeoRaster>;
   abstract json<T>(): Promise<T>;
-
-  async getGeoJsonLayer(json: Proj4GeoJSONFeature): Promise<LeafletLayer> {
-    const popup = this.popup;
-    const styleText: string | undefined = await this.style();
-    const { style, onAdd, onRemove } = getStyle(styleText);
-    const getIconOptions = this.getIconOptions;
-    const geoJson = L.Proj.geoJson(json, {
-      onEachFeature: popup
-        ? (feature, l) => {
-            if (feature.properties) {
-              // Feature properties come from data files: escape them, so that
-              // only the markup written by a popup function reaches the DOM.
-              const properties = mapValues(feature.properties, (value) =>
-                escape(value)
-              );
-              const property: string | undefined =
-                typeof popup === "string"
-                  ? properties[popup]
-                  : popup(properties);
-              if (property) {
-                l.bindPopup(property.replaceAll("\n", "<br>"), {
-                  autoPan: false,
-                });
-                l.on("mouseover", () => l.openPopup());
-                l.on("mouseout", () => l.closePopup());
-              }
-            }
-          }
-        : undefined,
-      style: style,
-      pointToLayer: getIconOptions
-        ? (feature: Feature, latlng) =>
-            marker(latlng, {
-              icon: icon(getIconOptions(feature)),
-            })
-        : styleText
-          ? getPointToLayer(styleText, this.option?.pathOptions)
-          : undefined,
-    });
-    if (onAdd) {
-      return geoJson.on("add", onAdd);
-    }
-    if (onRemove) {
-      return geoJson.on("remove", onRemove);
-    }
-    return geoJson;
-  }
-
-  async getLayer(): Promise<LeafletLayer> {
-    const color: Color | undefined = this.color;
-    switch (this.mimeType) {
-      case "image/tiff":
-        return Promise.all([this.geoRaster(), loadGeoRasterLayer()]).then(
-          ([georaster, GeoRasterLayer]) => {
-            if (color && georaster.mins[0] === 0) {
-              georaster.noDataValue = 0;
-            }
-            const colorScale: ColorScale | undefined = color
-              ? {
-                  colorMin: color.lighten5,
-                  colorMax: color.darken4,
-                  valueMin: georaster.mins[0],
-                  valueMax: georaster.maxs[0],
-                }
-              : undefined;
-            return new GeoRasterLayer({
-              georaster: georaster,
-              pixelValuesToColorFn: colorScale
-                ? (values) => {
-                    if (values[0] === georaster.noDataValue) {
-                      return colors.shades.transparent;
-                    }
-                    const palette = interpolate([
-                      colorScale.colorMin,
-                      colorScale.colorMax,
-                    ]);
-                    const value =
-                      (values[0] - georaster.mins[0]) / georaster.ranges[0];
-                    return palette(value);
-                  }
-                : undefined,
-              resolution: 128,
-            });
-          }
-        );
-      case "application/zip":
-      case "application/x-zip-compressed":
-        return this.arrayBuffer()
-          .then((arrayBuffer) => parseZip(arrayBuffer))
-          .then((geojson) =>
-            this.getGeoJsonLayer(geojson as unknown as Proj4GeoJSONFeature)
-          );
-    }
-    const extension = this.filename.split(".").pop();
-    switch (extension) {
-      case "geojson":
-      case "json":
-        return this.json<Proj4GeoJSONFeature>().then((json) =>
-          this.getGeoJsonLayer(json)
-        );
-    }
-    return Promise.reject(
-      `unsupported type ${this.mimeType} for file ${this.filename}`
-    );
-  }
 }
 
 export class FileMapItem extends MapItem {
@@ -203,11 +225,6 @@ export class FileMapItem extends MapItem {
     return this.file.arrayBuffer();
   }
 
-  async geoRaster(): Promise<ExtendedGeoRaster> {
-    const arrayBuffer: ArrayBuffer = await this.file.arrayBuffer();
-    return parseGeoRaster(arrayBuffer);
-  }
-
   async json<T>(): Promise<T> {
     const text = await this.file.text();
     return JSON.parse(text);
@@ -223,7 +240,7 @@ export class UrlMapItem extends MapItem {
   }
 
   get mimeType(): string {
-    // ponytail: only the types that getLayer handles.
+    // ponytail: only the types that toOlLayer handles.
     const extension = this.url.split(".").pop()?.toLowerCase() ?? "";
     return (
       { tif: "image/tiff", tiff: "image/tiff", zip: "application/zip" }[
@@ -240,10 +257,6 @@ export class UrlMapItem extends MapItem {
     return (await fetchOk(this.url)).arrayBuffer();
   }
 
-  geoRaster(): Promise<ExtendedGeoRaster> {
-    return parseGeoRaster(this.url);
-  }
-
   async json<T>(): Promise<T> {
     return (await fetchOk(this.url)).json();
   }
@@ -253,30 +266,18 @@ export class TileMapItem extends UrlMapItem {
   constructor(
     url: string,
     readonly options?: TileLayerOptions,
-    readonly crs?: Proj.CRS
+    readonly crs?: MapCrs
   ) {
     super(url);
-  }
-
-  async getLayer(): Promise<LeafletLayer> {
-    if (this.crs) {
-      return new RasterTileLayer(this.url, this.crs, this.options);
-    } else {
-      return new TileLayer(this.url, this.options);
-    }
   }
 }
 
 export class WmsMapItem extends UrlMapItem {
   constructor(
     url: string,
-    readonly options: WMSOptions
+    readonly options: WmsOptions
   ) {
     super(url);
-  }
-
-  async getLayer(): Promise<LeafletLayer> {
-    return tileLayer.wms(this.url, this.options);
   }
 }
 
@@ -289,59 +290,19 @@ export class HeatmapMapItem extends UrlMapItem {
   ) {
     super(geojsonUrl);
   }
-
-  async getLayer(): Promise<LeafletLayer> {
-    const json = await this.json<FeatureCollection>();
-    const points = json.features
-      .map((feature) =>
-        feature.properties
-          ? [
-              feature.properties[this.latitude],
-              feature.properties[this.longitude],
-              5,
-            ]
-          : undefined
-      )
-      .filter((point) => point !== undefined);
-    // https://github.com/Leaflet/Leaflet.heat
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return (L as any).heatLayer(points, this.options);
-  }
-}
-
-export class MapLayer {
-  constructor(
-    public id: string,
-    public name: string,
-    public layerGroup: LayerGroup,
-    public zIndex: number,
-    public colorScale?: ColorScale
-  ) {}
-
-  get layers(): LeafletLayer[] {
-    return this.layerGroup.getLayers() as LeafletLayer[];
-  }
 }
 
 export interface BaseLayer extends TileLayerProp {
   name: string;
   visible: boolean;
-  crs?: CRS;
+  crs?: MapCrs;
 }
 
-type LeafletLayer = GridLayer | GeoJSON | TileLayer;
-
-interface ColorScale {
+export interface ColorScale {
   colorMin: string;
   colorMax: string;
   valueMin: number;
   valueMax: number;
-}
-
-interface ExtendedGeoRaster extends GeoRaster {
-  mins: number[];
-  maxs: number[];
-  ranges: number[];
 }
 
 // fetch resolves on HTTP errors such as 404, so this throws for them.
@@ -351,16 +312,4 @@ export async function fetchOk(url: string): Promise<Response> {
     throw new Error(`${response.status} ${url}`);
   }
   return response;
-}
-
-// The raster libraries are large, so the browser loads them at first use and
-// not with the page.
-export async function parseGeoRaster(
-  input: string | ArrayBuffer
-): Promise<ExtendedGeoRaster> {
-  return (await import("georaster")).default(input);
-}
-
-export async function loadGeoRasterLayer() {
-  return (await import("georaster-layer-for-leaflet")).default;
 }

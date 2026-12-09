@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import OlMap from "@/components/OlMap.vue";
-import { tileLayerProps } from "@/utils/leaflet";
 import { randomColor } from "@/utils/vuetify";
-import { BaseLayer, FileMapItem, MapGroupItem, MapLayer } from "@/utils/webMap";
+import {
+  BaseLayer,
+  ColorScale,
+  FileMapItem,
+  MapGroupItem,
+  tileLayerProps,
+} from "@/utils/webMap";
 import { mdiDelete, mdiFlipToFront } from "@mdi/js";
 import { computed, ref } from "vue";
 
@@ -19,7 +24,7 @@ const baseLayers: BaseLayer[] = [
 interface ListedLayer {
   id: string;
   name: string;
-  colorScale?: MapLayer["colorScale"];
+  colorScale?: ColorScale;
 }
 const webMap = ref<{
   deleteLayer(id: string): void;

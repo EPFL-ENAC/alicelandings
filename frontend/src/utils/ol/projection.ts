@@ -1,3 +1,4 @@
+import type { MapCrs } from "@/utils/webMap";
 import { get as getProjection } from "ol/proj";
 import { register } from "ol/proj/proj4";
 import TileGrid from "ol/tilegrid/TileGrid";
@@ -28,7 +29,7 @@ export const swissResolutions = [
   750, 650, 500, 250, 100, 50, 20, 10, 5, 2.5, 2, 1.5, 1, 0.5, 0.25, 0.1,
 ];
 // TopLeftCorner
-export const swissOrigin = [2420000, 1350000];
+export const swissOrigin: [number, number] = [2420000, 1350000];
 
 // The crs names already warned about.
 const unknownCrs = new Set<string>();
@@ -65,30 +66,15 @@ export function dataProjectionOf(geojson: unknown): string {
   return "EPSG:4326";
 }
 
-interface PointLike {
-  x: number;
-  y: number;
-}
-
 /**
- * The tile grid of a Leaflet `L.Proj.CRS` object, read structurally so that
- * Leaflet is not loaded. `bounds` is optional (swisstopoCrs has none).
+ * The tile grid of a tile pyramid. Undefined without origin or resolutions;
+ * `bounds` is optional (the swisstopo grid has none).
  */
-export function tileGridOf(crs: unknown): TileGrid | undefined {
-  const options = (
-    crs as {
-      options?: {
-        origin?: number[];
-        resolutions?: number[];
-        bounds?: { min?: PointLike; max?: PointLike };
-      };
-    } | null
-  )?.options;
-  if (!options?.origin || !options.resolutions) return undefined;
-  const { min, max } = options.bounds ?? {};
+export function tileGridOf(crs: MapCrs | undefined): TileGrid | undefined {
+  if (!crs?.origin || !crs.resolutions) return undefined;
   return new TileGrid({
-    origin: options.origin,
-    resolutions: options.resolutions,
-    extent: min && max ? [min.x, min.y, max.x, max.y] : undefined,
+    origin: crs.origin,
+    resolutions: crs.resolutions,
+    extent: crs.bounds,
   });
 }

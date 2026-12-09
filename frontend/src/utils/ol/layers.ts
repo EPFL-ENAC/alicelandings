@@ -9,12 +9,12 @@ import { getOlStyle, OlStyleFunction } from "@/utils/ol/sld";
 import {
   FileMapItem,
   HeatmapMapItem,
+  IconOptions,
   MapItem,
   TileMapItem,
   UrlMapItem,
   WmsMapItem,
 } from "@/utils/webMap";
-import type { IconOptions, PointExpression } from "leaflet";
 import { escape, mapValues, omit } from "lodash";
 import Feature, { FeatureLike } from "ol/Feature";
 import GeoJSON from "ol/format/GeoJSON";
@@ -201,7 +201,7 @@ async function vectorLayer(
       // it would draw in both layers below.
       extras.iconStyle = iconStyle(options);
       // Leaflet Marker._getPopupAnchor: the popupAnchor of the icon.
-      extras.popupAnchor = xy(options.popupAnchor ?? [0, 0]);
+      extras.popupAnchor = options.popupAnchor ?? [0, 0];
     }
     extras.popupHtml = popupHtml(
       popup,
@@ -212,8 +212,7 @@ async function vectorLayer(
   const source = new VectorSource({ features });
   // As getPointToLayer(styleText, this.option?.pathOptions) in webMap.ts: the
   // item options (e.g. fillOpacity 0.66) win over the SLD point options.
-  // Element access: `option` is protected in MapItem.
-  const sld = getOlStyle(await item.style(), item["option"]?.pathOptions);
+  const sld = getOlStyle(await item.style(), item.option?.pathOptions);
   // Without SLD, a shape gets the default look of a Leaflet path.
   const style: OlStyleFunction | undefined =
     sld || getIconOptions
@@ -286,11 +285,6 @@ export function popupHtml(
   return text ? text.replaceAll("\n", "<br>") : undefined;
 }
 
-/** Leaflet `point(p)` as [x, y], without loading Leaflet. */
-function xy(p: PointExpression): [number, number] {
-  return Array.isArray(p) ? [p[0], p[1]] : [p.x, p.y];
-}
-
 // The style function runs for each feature on each frame: one split per Style.
 const splitStyles = new WeakMap<Style, [Style | null, Style | null]>();
 
@@ -339,16 +333,15 @@ function stylePart(style: OlStyleFunction, part: 0 | 1): OlStyleFunction {
 // One Style for each icon: many features share a few icons.
 const iconStyles = new Map<string, Style>();
 
-function toPoint(p: PointExpression): { x: number; y: number } {
-  const [x, y] = xy(p);
-  return { x, y };
-}
-
 function iconStyle(options: IconOptions): Style {
-  const size = options.iconSize ? toPoint(options.iconSize) : undefined;
-  const iconAnchor = options.iconAnchor
-    ? toPoint(options.iconAnchor)
-    : undefined;
+  const size = options.iconSize && {
+    x: options.iconSize[0],
+    y: options.iconSize[1],
+  };
+  const iconAnchor = options.iconAnchor && {
+    x: options.iconAnchor[0],
+    y: options.iconAnchor[1],
+  };
   const key = JSON.stringify([options.iconUrl, size, iconAnchor]);
   let style = iconStyles.get(key);
   if (!style) {
@@ -466,22 +459,56 @@ export function setHeatmapZoom(
   }
 }
 
+/**
+ * Band 1 statistics, no-data value and EPSG code of a GeoTIFF, computed as
+ * georaster did. ponytail: this reads the whole first image once to get the
+ * statistics, as georaster did; read the statistics written in the file
+ * (GDAL_METADATA) if a large file loads too slowly.
+ */
+async function geoTiffInfo(
+  item: MapItem
+): Promise<{ min: number; max: number; nodata: number | null; epsg: number }> {
+  const { fromArrayBuffer, fromBlob, fromUrl } = await import("geotiff");
+  const tiff =
+    item instanceof UrlMapItem
+      ? await fromUrl(item.url)
+      : item instanceof FileMapItem
+        ? await fromBlob(item.file)
+        : await fromArrayBuffer(await item.arrayBuffer());
+  const image = await tiff.getImage();
+  const nodata = image.getGDALNoData();
+  const [band] = await image.readRasters({ samples: [0], interleave: false });
+  let min = NaN;
+  let max = NaN;
+  for (let i = 0; i < band.length; i++) {
+    const value = Number(band[i]);
+    if (value !== nodata && !isNaN(value)) {
+      // As georaster parseData: `else if`, so a value that sets a new minimum
+      // is never a maximum. Kept as is: the color scale must not change.
+      if (isNaN(min) || value < min) min = value;
+      else if (isNaN(max) || value > max) max = value;
+    }
+  }
+  const keys = image.getGeoKeys();
+  const epsg = keys?.ProjectedCSTypeGeoKey || keys?.GeographicTypeGeoKey;
+  return { min, max, nodata, epsg };
+}
+
 async function geoTiffLayer(item: MapItem): Promise<BaseLayer> {
   registerProjections();
   const color = item.color;
   // ol only knows the statistics written in the file (else the range of the
-  // data type), so the band minimum and maximum come from georaster, as in
-  // MapItem.getLayer.
-  const [georaster, { default: GeoTIFF }, { default: WebGLTileLayer }] =
+  // data type), so the band minimum and maximum are computed here, as the
+  // former Leaflet map did.
+  const [info, { default: GeoTIFF }, { default: WebGLTileLayer }] =
     await Promise.all([
-      item.geoRaster(),
+      geoTiffInfo(item),
       // Large (geotiff decoders, WebGL tiles): loaded at first use.
       import("ol/source/GeoTIFF"),
       import("ol/layer/WebGLTile"),
     ]);
-  const min = georaster.mins[0];
-  const max = georaster.maxs[0];
-  const nodata = color && min === 0 ? 0 : georaster.noDataValue;
+  const { min, max } = info;
+  const nodata = color && min === 0 ? 0 : info.nodata;
   return new WebGLTileLayer({
     source: new GeoTIFF({
       sources: [
@@ -492,15 +519,15 @@ async function geoTiffLayer(item: MapItem): Promise<BaseLayer> {
               ? { blob: item.file }
               : {}),
           bands: [1],
-          min,
-          max,
+          min: isNaN(min) ? undefined : min,
+          max: isNaN(max) ? undefined : max,
           nodata: nodata ?? undefined,
         },
       ],
-      projection: `EPSG:${georaster.projection}`,
+      projection: `EPSG:${info.epsg}`,
     }),
     // Values are normalized from min to max, so 0 to 1 here. Without a color,
-    // ol draws the band in gray, as georaster-layer-for-leaflet does.
+    // ol draws the band in gray, as the former Leaflet map did.
     style: color
       ? {
           color: [
