@@ -276,19 +276,24 @@ function getPathOptions(ruleNode: Node): PathOptions {
       const roundDistance = 1;
       const circleOffset = roundSize + 2;
       const patternSize = (roundSize + roundDistance) * 2;
-      const fillPattern = createPattern(patternSize, patternSize, (context) => {
-        context.beginPath();
-        context.arc(circleOffset, circleOffset, roundSize, 0, 2 * Math.PI);
-        // L.PatternShape fills with fillColor or color, at fillOpacity 1.
-        context.fillStyle = fillColor ?? color ?? defaultColor;
-        context.fill();
-        if (color !== undefined) {
-          // SVG draws `stroke-width="undefined"` with its default width 1.
-          context.lineWidth = weight ?? 1;
-          context.strokeStyle = color;
-          context.stroke();
+      const fillPattern = createPattern(
+        patternSize,
+        patternSize,
+        0,
+        (context) => {
+          context.beginPath();
+          context.arc(circleOffset, circleOffset, roundSize, 0, 2 * Math.PI);
+          // L.PatternShape fills with fillColor or color, at fillOpacity 1.
+          context.fillStyle = fillColor ?? color ?? defaultColor;
+          context.fill();
+          if (color !== undefined) {
+            // SVG draws `stroke-width="undefined"` with its default width 1.
+            context.lineWidth = weight ?? 1;
+            context.strokeStyle = color;
+            context.stroke();
+          }
         }
-      });
+      );
       return { fillPattern, stroke: false };
     }
     case "horline": {
@@ -296,7 +301,9 @@ function getPathOptions(ruleNode: Node): PathOptions {
       // transparent space below, rotated by `angle` degrees.
       const rotation = getNumber("./se:Rotation/ogc:Literal", graphicNode);
       const stripeWeight = ratio(weight, 1 / 4);
-      const fillPattern = createPattern(8, 8, (context) => {
+      // L.StripePattern rotates the tile by `angle` degrees.
+      const angle = ratio(rotation, -1) ?? 0;
+      const fillPattern = createPattern(8, 8, angle, (context) => {
         if (stripeWeight === undefined) {
           return; // Leaflet draws the path "M0 NaN", which is nothing.
         }
@@ -307,10 +314,6 @@ function getPathOptions(ruleNode: Node): PathOptions {
         context.strokeStyle = color ?? "#000000";
         context.stroke();
       });
-      const angle = ratio(rotation, -1);
-      if (fillPattern && angle) {
-        fillPattern.setTransform(new DOMMatrix().rotateSelf(angle));
-      }
       return { fillPattern, stroke: false };
     }
     default:
@@ -319,12 +322,17 @@ function getPathOptions(ruleNode: Node): PathOptions {
 }
 
 /**
- * Draws one tile of a pattern. The Leaflet path keeps its default
- * fill-opacity (0.2) above the SVG pattern, so the tile is drawn at 0.2.
+ * Draws one tile of a pattern in CSS pixels. The Leaflet path keeps its
+ * default fill-opacity (0.2) above the SVG pattern, so the tile is drawn at
+ * 0.2. OpenLayers draws vector layers in device pixels on an unscaled context
+ * and only scales a fill by the pixel ratio for a `{src}` pattern descriptor,
+ * not for a CanvasPattern (ol/render/canvas/Builder.js fillStyleToState), so
+ * the pattern scales itself by `devicePixelRatio`, after the rotation.
  */
 function createPattern(
   width: number,
   height: number,
+  angle: number,
   draw: (context: CanvasRenderingContext2D) => void
 ): CanvasPattern | undefined {
   const canvas = document.createElement("canvas");
@@ -336,7 +344,13 @@ function createPattern(
   }
   context.globalAlpha = defaultFillOpacity;
   draw(context);
-  return context.createPattern(canvas, "repeat") ?? undefined;
+  const pattern = context.createPattern(canvas, "repeat");
+  // ponytail: ratio read once; a pattern is not rebuilt if the window moves to
+  // a screen with another devicePixelRatio (reload the styles to fix it).
+  pattern?.setTransform(
+    new DOMMatrix().scaleSelf(window.devicePixelRatio).rotateSelf(angle)
+  );
+  return pattern ?? undefined;
 }
 
 function getSvgParameterPathOptions(
