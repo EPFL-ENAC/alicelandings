@@ -18,7 +18,8 @@
 #   share   copy the same result to a folder of a mounted drive, set in SHARE.
 #           It needs the full backup (backup-all). It does not use S3.
 #
-# The CDN keeps the first answer for each URL for one year, with its headers.
+# A CDN keeps the first answer for each URL for a long time (the main CDN for
+# one year, the S3 CDN on the cluster for 60 days), with its headers.
 # For this reason the script refuses to write into the folder that it reads.
 set -eu
 
@@ -33,7 +34,8 @@ BACKUP="$HERE/reupload/backup"
 OUT="$HERE/reupload/new"
 SRC="s3://$BUCKET_NAME/alicelandings/$OLD/"
 DEST="s3://$BUCKET_NAME/alicelandings/$NEW/"
-CDN="https://enacit4r-cdn.epfl.ch/alicelandings/$NEW"
+# The host that the site reads. Set CDN_HOST to read through another one.
+CDN="https://${CDN_HOST:-enacit4r-cdn-s3.epfl.ch}/alicelandings/$NEW"
 
 # s3cmd cannot guess the type of .geojson and .sld files, and the CDN does not
 # The folders that the app reads. The old folder on S3 also holds copies that
