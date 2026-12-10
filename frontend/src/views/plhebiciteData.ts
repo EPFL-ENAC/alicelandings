@@ -13,7 +13,7 @@ import {
 } from "@/utils/webMap";
 import { Feature } from "geojson";
 
-export type CategoryId = "mapping" | "atlas" | "environment";
+export type CategoryId = "mapping" | "atlas" | "participative" | "environment";
 
 export interface Category {
   id: CategoryId;
@@ -269,6 +269,60 @@ function getAtlasChildren(
       name: "Cadre",
       items: cadreItems,
     },
+  ];
+}
+
+const visitReason = "Quelle raison / activité vous y amène ?";
+
+// The layers of one district of the participative mapping. The folder and
+// file names on the CDN all start with the district id.
+function getDistrictChildren(id: string): Layer[] {
+  const geojson = (path: string): LayerItem => ({
+    type: "url",
+    url: `${id}/${path}.geojson`,
+    style: `${id}/${path}.sld`,
+  });
+  // A bulk export of QGIS (mixed lines and polygons) with its label layer.
+  const bulk = (folder: string): LayerItem[] => [
+    { type: "url", url: `${id}/${folder}/bulk_export/metadata.json` },
+    // One label file on the CDN does not follow the naming of the others.
+    id === "cointrin" && folder === "lieux_vecus"
+      ? {
+          type: "url",
+          url: "cointrin/lieux_vecus/cointrin_label_lieux_vecus.geojson",
+          style: "cointrin/lieux_vecus/cointrin_lieux_vecus_etiquette.sld",
+        }
+      : geojson(`${folder}/${id}_${folder}_etiquette`),
+  ];
+  return [
+    { name: "Limites", items: [geojson(`limites/${id}_limites`)] },
+    {
+      name: "Itinéraires",
+      children: [
+        { name: "Piétons", items: [geojson(`parcours/${id}_parcours_pieton`)] },
+        { name: "Cyclables", items: [geojson(`parcours/${id}_parcours_velo`)] },
+      ],
+    },
+    {
+      name: "Voix",
+      items: [
+        {
+          type: "url",
+          url: `${id}/voix/${id}_voix.geojson`,
+          popup: (properties) => properties[visitReason] || undefined,
+          getIconOptions: (feature: Feature): IconOptions =>
+            (feature.properties as Record<string, string>)[visitReason]
+              ? {
+                  iconUrl: "img/legends/voices.png",
+                  iconSize: [36, 36],
+                  popupAnchor: [186, 0],
+                }
+              : { iconUrl: "img/legends/voices.png", iconSize: [0, 0] },
+        },
+      ],
+    },
+    { name: "Symboles", items: bulk("symboles") },
+    { name: "Lieux vécus", items: bulk("lieux_vecus") },
   ];
 }
 
@@ -708,6 +762,21 @@ export const categories: Category[] = [
         ]),
       },
     ],
+  },
+  {
+    id: "participative",
+    name: "Cartographie participative",
+    description:
+      "Cette cartographie participative est en cours de construction.",
+    layers: [
+      ["aire_libellules", "01 Aïre et Libellules"],
+      ["avanchets", "02 Avanchets"],
+      ["chatelaine", "03 Châtelaine"],
+      ["cointrin", "04 Cointrin"],
+      ["etang", "05 L'Étang"],
+      ["lignon", "06 Lignon"],
+      ["village", "07 Vernier-Village"],
+    ].map(([id, name]) => ({ name, children: getDistrictChildren(id) })),
   },
   {
     id: "environment",
