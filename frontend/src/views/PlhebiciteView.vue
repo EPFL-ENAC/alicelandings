@@ -955,11 +955,25 @@ watch(selectedTreeviewItems, async (value) => {
               </template>
               <template v-if="selectedCategoryId === 'participative'">
                 <h4 aria-level="3">Légende</h4>
+                <legend-item image-src="img/legends/blank.svg">
+                  <span class="font-weight-bold">Limites. </span>Les contours du
+                  quartier dessinés par les participant·e·s. Les polygones sont
+                  transparents : plus la couleur est dense, plus les réponses se
+                  recoupent.
+                </legend-item>
+                <legend-item image-src="img/legends/parcours.png">
+                  <span class="font-weight-bold">Itinéraires. </span>Les trajets
+                  dessinés par les participant·e·s, à pied ou à vélo.
+                </legend-item>
                 <legend-item image-src="img/legends/voices.png">
-                  <span class="font-weight-bold">Voix. </span>Recueille des
-                  fragments de récits tout au long du parcours effectué, parlant
-                  de lieux directement visibles, proches ou lointains qui
-                  apparaissent dans la discussion.
+                  <span class="font-weight-bold">Voix. </span>Chaque croix
+                  marque un lieu fréquenté. Au survol, elle affiche la raison ou
+                  l’activité qui y amène la personne.
+                </legend-item>
+                <legend-item image-src="img/legends/constellation.png">
+                  <span class="font-weight-bold">Symboles et lieux vécus. </span
+                  >Les lieux significatifs désignés par les participant·e·s,
+                  avec leur nom.
                 </legend-item>
               </template>
               <template v-if="selectedCategoryId === 'atlas'">
