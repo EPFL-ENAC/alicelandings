@@ -48,8 +48,9 @@ put() { # put GLOB TYPE [more s3cmd arguments]
 
 case "$STEP" in
 copy)
-    if s3cmd ls "$DEST" | grep -q .; then
-        echo "$DEST is not empty. Choose another NEW folder." >&2
+    # RESUME=1 continues a copy that stopped before its end.
+    if [ -z "${RESUME:-}" ] && s3cmd ls "$DEST" | grep -q .; then
+        echo "$DEST is not empty. Choose another NEW folder, or set RESUME=1." >&2
         exit 1
     fi
     # The copy stays inside S3. It leaves out the .geojson and .sld files:
