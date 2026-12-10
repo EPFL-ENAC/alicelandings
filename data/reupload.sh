@@ -118,14 +118,36 @@ share)
         echo "$SHARE/$NEW exists. Choose another NEW folder, or set RESUME=1." >&2
         exit 1
     }
-    for folder in $FOLDERS; do
-        # The tiles and the .tif come from the backup, the rounded files from
-        # the new folder. rsync continues where it stopped if you run it again.
-        rsync -rt --exclude '.DS_Store' --exclude '*.geojson' --exclude '*.sld' \
-            "$BACKUP/$folder/" "$SHARE/$NEW/$folder/"
-        rsync -rt "$OUT/$folder/" "$SHARE/$NEW/$folder/"
-        echo "$folder: $(find "$SHARE/$NEW/$folder" -type f | wc -l) files"
-    done
+    # The macOS rsync cannot write to this share (it fails on chmod), so a
+    # short Python copy does the work. It skips a file that is already there
+    # with the same size, so you can run the step again after a stop.
+    python3 - "$BACKUP" "$OUT" "$SHARE/$NEW" $FOLDERS <<'PY'
+import os, shutil, sys
+backup, new, target, folders = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
+def copy(root, folder, keep):
+    done = 0
+    for base, _, names in os.walk(os.path.join(root, folder)):
+        out = os.path.join(target, os.path.relpath(base, root))
+        os.makedirs(out, exist_ok=True)
+        for name in names:
+            if name == ".DS_Store" or not keep(name):
+                continue
+            src, dst = os.path.join(base, name), os.path.join(out, name)
+            if not (os.path.exists(dst) and os.path.getsize(dst) == os.path.getsize(src)):
+                shutil.copyfile(src, dst)
+            done += 1
+            if done % 5000 == 0:
+                print(f"  {folder}: {done} files", flush=True)
+    return done
+rounded = (".geojson", ".sld")
+# The rounded files of all folders first (minutes), then the tiles and the
+# .tif from the backup (hours).
+for folder in folders:
+    print(f"{folder}: {copy(new, folder, lambda n: True)} rounded files", flush=True)
+for folder in folders:
+    count = copy(backup, folder, lambda n: not n.endswith(rounded))
+    print(f"{folder}: {count} other files", flush=True)
+PY
     ;;
 verify)
     for kind in geojson sld json png tif; do
