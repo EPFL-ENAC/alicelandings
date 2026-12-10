@@ -21,6 +21,28 @@
 
 5. Set `VITE_DATA_URL` in `frontend/.env` to the new folder.
 
+## What the CDN folder holds
+
+State on 2026-12-10, from a full download of `alicelandings/2022-06-28/` (4.0 GB).
+
+| Folder                                                                                                              | Content                                                                           | Read by                                                                       | Source on the project drive                                                            |
+| ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `atlas/`, `general/`, `interview/`                                                                                  | GeoJSON, SLD, `metadata.json`, map tiles (`.png` in `z/x/y` folders), one GeoTIFF | the site, page `/plhebicite`                                                  | `wip/2021_ENAC_CLUSTER_PLHEBICITE/plh_full_mapping/220627/`, through `make process`    |
+| `aire_libellules/`, `avanchets/`, `chatelaine/`, `cointrin/`, `etang/`, `lignon/`, `village/`                       | GeoJSON, SLD, `metadata.json`                                                     | the chapter "Cartographie participative", not released yet (pull request #28) | `wip/2023_ENAC_CLUSTER_PLURIELLES/plu_full_mapping/231221/`, plain copy, no processing |
+| `air_libellules/`, `out/`, `raw/`, `plu_full_mapping/`, `Dockerfile`, `Makefile`, `README.md`, `docker-compose.yml` | copies uploaded by accident in 2024                                               | nothing                                                                       |                                                                                        |
+
+Facts that the folder names do not tell:
+
+- The folder name `2022-06-28` is not the date of its content. The 2023 districts were added to it on 2024-03-21.
+- A second folder `alicelandings/2022-08-28/` exists. It was created on 2022-06-28, one hour before the real upload. No code reads it and its files are not public.
+- Almost all of the files are map tiles (about 260 000). A recursive `s3cmd` command on the folder takes hours.
+- The 2022 `.geojson` and `.sld` files have no content type, so the CDN sends them uncompressed. The 2024 files have `application/json`.
+- The SLD files of `aire_libellules/` and `avanchets/` on the CDN are newer than the files on the drive. On 2024-03-21 their colors were replaced by the district color of `color_code.csv` (`#cf4646` and `#c43c39`). The other five districts still have the colors of the QGIS export. The CDN is the only place that holds this change.
+- The brief of 2023-10-19 also names the districts "Balexert" and "Autres". No data exists for them on the drive or on the CDN.
+- The processed 2022 data exists only on the CDN. The drive folder `out/2021_ENAC_CLUSTER_PHLEBICITE/` is empty.
+- The page of the 2023 data on the drive is `readme.rtf` in the `231221` folder. It gives the coordinate system (EPSG:2056), the layer order and the popup fields.
+- The project URBTREES left this repository in November 2023. Its site is https://urbtrees.epfl.ch.
+
 ## New upload of data that is already on the CDN
 
 `reupload.sh` downloads a folder of the CDN, rounds its GeoJSON files, and uploads the result into a new dated folder with a content type on every file. Run the steps in order and read the output of each one:
