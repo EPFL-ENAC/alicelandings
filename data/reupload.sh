@@ -34,6 +34,10 @@ DEST="s3://$BUCKET_NAME/alicelandings/$NEW/"
 CDN="https://enacit4r-cdn.epfl.ch/alicelandings/$NEW"
 
 # s3cmd cannot guess the type of .geojson and .sld files, and the CDN does not
+# The folders that the app reads. The old folder on S3 also holds copies that
+# were uploaded by accident (out/, raw/, plu_full_mapping/, air_libellules/).
+FOLDERS="atlas general interview aire_libellules avanchets chatelaine cointrin etang lignon village"
+
 # compress a file with no type. These two kinds get their type by hand.
 put() { # put GLOB TYPE [more s3cmd arguments]
     glob="$1" type="$2"
@@ -50,7 +54,10 @@ copy)
     fi
     # The copy stays inside S3. It leaves out the .geojson and .sld files:
     # the upload step sends them with a content type.
-    s3cmd sync --acl-public --exclude '*.geojson' --exclude '*.sld' "$SRC" "$DEST"
+    for folder in $FOLDERS; do
+        s3cmd sync --acl-public --exclude '*.geojson' --exclude '*.sld' \
+            --exclude '.DS_Store' "$SRC$folder/" "$DEST$folder/"
+    done
     tile="$(s3cmd ls --recursive "${DEST}interview/horizons/" | head -1 | awk '{print $NF}')"
     s3cmd info "$tile" | grep -E "^s3://|MIME type|ACL"
     echo "Expected: image/png and an ACL line for *anon*."
@@ -68,9 +75,21 @@ backup | backup-all)
     ;;
 round)
     [ ! -e "$OUT" ] || { echo "$OUT exists. Remove it first." >&2; exit 1; }
-    cp -R "$BACKUP" "$OUT"
-    python3 "$HERE/round_geojson.py" "$BACKUP" "$OUT"
-    echo "Files: backup $(find "$BACKUP" -type f | wc -l), new $(find "$OUT" -type f | wc -l)"
+    # Only the small files go to the new local folder. The copy step moves
+    # the .png tiles and the .tif inside S3.
+    mkdir -p "$OUT"
+    for folder in $FOLDERS; do
+        (cd "$BACKUP" && find "$folder" -type f \
+            \( -name '*.geojson' -o -name '*.sld' -o -name '*.json' \) |
+            while IFS= read -r file; do
+                mkdir -p "$OUT/$(dirname "$file")"
+                cp "$file" "$OUT/$file"
+            done)
+    done
+    cp -R "$OUT" "$OUT.tmp"
+    python3 "$HERE/round_geojson.py" "$OUT.tmp" "$OUT" | tail -1
+    rm -rf "$OUT.tmp"
+    echo "Files to upload: $(find "$OUT" -type f | wc -l)"
     ;;
 test)
     geojson="$(cd "$OUT" && find . -name '*.geojson' | head -1 | sed 's#^\./##')"
