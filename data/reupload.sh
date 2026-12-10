@@ -6,7 +6,11 @@
 #   OLD  folder to read, default 2022-06-28
 #   NEW  folder to write, default the date of today
 # Run the steps in this order, and read the output of each one:
+#   copy and backup can run at the same time, in two terminals.
 #   backup  download s3://BUCKET/alicelandings/OLD/ to ./reupload/backup/
+#           without the .png tiles and the .tif (about 93 000 files that do
+#           not change). "backup-all" downloads them too, and takes hours.
+#   copy    copy OLD to NEW inside S3, with no download
 #   round   copy the backup to ./reupload/new/ and round its GeoJSON files
 #   test    upload one .geojson and one .sld, and show their type in S3
 #   upload  upload all files
@@ -39,10 +43,26 @@ put() { # put GLOB TYPE [more s3cmd arguments]
 }
 
 case "$STEP" in
-backup)
+copy)
+    if s3cmd ls "$DEST" | grep -q .; then
+        echo "$DEST is not empty. Choose another NEW folder." >&2
+        exit 1
+    fi
+    # The copy stays inside S3. It leaves out the .geojson and .sld files:
+    # the upload step sends them with a content type.
+    s3cmd sync --acl-public --exclude '*.geojson' --exclude '*.sld' "$SRC" "$DEST"
+    tile="$(s3cmd ls --recursive "${DEST}interview/horizons/" | head -1 | awk '{print $NF}')"
+    s3cmd info "$tile" | grep -E "^s3://|MIME type|ACL"
+    echo "Expected: image/png and an ACL line for *anon*."
+    ;;
+backup | backup-all)
     mkdir -p "$BACKUP"
     # sync continues where it stopped if you run it again.
-    s3cmd sync "$SRC" "$BACKUP/"
+    if [ "$STEP" = backup ]; then
+        s3cmd sync --exclude '*.png' --exclude '*.tif' "$SRC" "$BACKUP/"
+    else
+        s3cmd sync "$SRC" "$BACKUP/"
+    fi
     echo "Files in the backup: $(find "$BACKUP" -type f | wc -l)"
     du -sh "$BACKUP"
     ;;
@@ -53,10 +73,6 @@ round)
     echo "Files: backup $(find "$BACKUP" -type f | wc -l), new $(find "$OUT" -type f | wc -l)"
     ;;
 test)
-    if s3cmd ls "$DEST" | grep -q .; then
-        echo "$DEST is not empty. Choose another NEW folder." >&2
-        exit 1
-    fi
     geojson="$(cd "$OUT" && find . -name '*.geojson' | head -1 | sed 's#^\./##')"
     sld="$(cd "$OUT" && find . -name '*.sld' | head -1 | sed 's#^\./##')"
     put "$geojson" application/json
@@ -80,6 +96,12 @@ verify)
         echo "== $file"
         curl -s -o /dev/null -D - -H "Accept-Encoding: gzip" -r 0-99 "$CDN/$file" |
             grep -i -E "^HTTP|^content-type|^content-encoding|^content-range" || true
+    done
+    for file in general/dem_altitude/swisssurface3d-raster_2019_merged.tif \
+        interview/horizons/int_03_horizons/0/0/0.png; do
+        echo "== $file"
+        curl -s -o /dev/null -D - -r 0-99 "$CDN/$file" |
+            grep -i -E "^HTTP|^content-type|^content-range" || true
     done
     echo "Expected: gzip on .geojson, .sld and .json. HTTP 206 on .png and .tif."
     ;;
