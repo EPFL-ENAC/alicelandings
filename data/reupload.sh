@@ -15,6 +15,8 @@
 #   test    upload one .geojson and one .sld, and show their type in S3
 #   upload  upload all files
 #   verify  read some files through the CDN
+#   share   copy the same result to a folder of a mounted drive, set in SHARE.
+#           It needs the full backup (backup-all). It does not use S3.
 #
 # The CDN keeps the first answer for each URL for one year, with its headers.
 # For this reason the script refuses to write into the folder that it reads.
@@ -108,6 +110,22 @@ upload)
         --exclude '*.geojson' --exclude '*.sld' --exclude '.DS_Store' ./ "$DEST")
     echo "Local files: $(find "$OUT" -type f ! -name .DS_Store | wc -l)"
     echo "Now run: $0 verify $OLD $NEW"
+    ;;
+share)
+    : "${SHARE:?set SHARE to the folder of the mounted drive, for example .../enacit4r-cdn/alicelandings}"
+    [ -d "$SHARE" ] || { echo "$SHARE is not a folder" >&2; exit 1; }
+    [ ! -e "$SHARE/$NEW" ] || [ -n "${RESUME:-}" ] || {
+        echo "$SHARE/$NEW exists. Choose another NEW folder, or set RESUME=1." >&2
+        exit 1
+    }
+    for folder in $FOLDERS; do
+        # The tiles and the .tif come from the backup, the rounded files from
+        # the new folder. rsync continues where it stopped if you run it again.
+        rsync -rt --exclude '.DS_Store' --exclude '*.geojson' --exclude '*.sld' \
+            "$BACKUP/$folder/" "$SHARE/$NEW/$folder/"
+        rsync -rt "$OUT/$folder/" "$SHARE/$NEW/$folder/"
+        echo "$folder: $(find "$SHARE/$NEW/$folder" -type f | wc -l) files"
+    done
     ;;
 verify)
     for kind in geojson sld json png tif; do
