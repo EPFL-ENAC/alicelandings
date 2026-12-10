@@ -21,6 +21,19 @@
 
 5. Set `VITE_DATA_URL` in `frontend/.env` to the new folder.
 
+## New upload of data that is already on the CDN
+
+`reupload.sh` downloads a folder of the CDN, rounds its GeoJSON files, and uploads the result into a new dated folder with a content type on every file. Run the steps in order and read the output of each one:
+
+```bash
+export BUCKET_NAME=...
+./reupload.sh backup
+./reupload.sh round
+./reupload.sh test
+./reupload.sh upload
+./reupload.sh verify
+```
+
 ## CLI
 
 ```bash
