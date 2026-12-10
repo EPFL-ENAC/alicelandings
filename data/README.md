@@ -27,7 +27,8 @@
 
 ```bash
 export BUCKET_NAME=...
-./reupload.sh backup
+./reupload.sh copy     # inside S3, no download
+./reupload.sh backup   # the small files only
 ./reupload.sh round
 ./reupload.sh test
 ./reupload.sh upload
