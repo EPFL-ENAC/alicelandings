@@ -894,6 +894,31 @@ watch(selectedTreeviewItems, async (value) => {
                   </p>
                 </template>
               </template>
+              <template v-if="selectedCategoryId === 'participative'">
+                <h4 aria-level="3">Description de la thématique</h4>
+                <p>
+                  Comprendre le sens du lieu et la manière dont les citoyens
+                  sont affectés par leur environnement bâti joue un rôle crucial
+                  pour aborder les questions socio-écologiques, les engagements
+                  collectifs et parvenir à des villes plus humaines et plus
+                  résilientes. Ce projet développera des méthodologies
+                  transdisciplinaires pour rassembler, engager et transférer les
+                  intelligences locales des communautés. Dans le but
+                  d'intensifier la connexion entre la culture et le territoire,
+                  un ensemble de besoins interdépendants entre les différents
+                  acteurs de la commune de Vernier sera développé afin de
+                  valoriser le territoire en tant que ressource partagée.
+                </p>
+                <p>
+                  Le projet, en collaboration avec le service de la culture de
+                  Vernier et la curatrice Hélène Mariéthoz, entend activer des
+                  échanges transversaux entre les chercheurs, les travailleurs
+                  qui façonnent le territoire de la commune, les habitants et
+                  les artistes. Le territoire en tant qu'interface sera un
+                  terrain de jeu pour aborder et explorer la notion
+                  d'attachement à un lieu et de portée affective.
+                </p>
+              </template>
               <template v-if="selectedCategoryId === 'environment'" />
             </div>
           </div>
@@ -926,6 +951,15 @@ watch(selectedTreeviewItems, async (value) => {
                   points de vue visibles depuis l’itinéraire. Révèle la
                   profondeur de l’espace affecté par notre mobilité et l’étendue
                   variable du regard selon les lieux.
+                </legend-item>
+              </template>
+              <template v-if="selectedCategoryId === 'participative'">
+                <h4 aria-level="3">Légende</h4>
+                <legend-item image-src="img/legends/voices.png">
+                  <span class="font-weight-bold">Voix. </span>Recueille des
+                  fragments de récits tout au long du parcours effectué, parlant
+                  de lieux directement visibles, proches ou lointains qui
+                  apparaissent dans la discussion.
                 </legend-item>
               </template>
               <template v-if="selectedCategoryId === 'atlas'">
@@ -1442,6 +1476,32 @@ watch(selectedTreeviewItems, async (value) => {
             </p>
             <p class="purple--text">
               Soyez attentifs aux cercles, ils ont des choses à dire…
+            </p>
+          </v-tooltip>
+        </li>
+        <li>
+          Le chapitre
+          <v-tooltip
+            location="bottom"
+            max-width="512"
+            aria-label="Cartographie participative : les résultats de notre enquête participative"
+          >
+            <template #activator="{ props: activatorProps }">
+              <span
+                v-bind="activatorProps"
+                class="d-inline-flex font-weight-bold"
+              >
+                Cartographie participative&nbsp;
+                <v-icon
+                  color="primary"
+                  size="small"
+                  :icon="mdiInformationOutline"
+                />
+              </span>
+            </template>
+            <p class="text-justify">
+              Ce chapitre contient des cartes “maptionnaire” permettant
+              d’afficher les résultats de notre enquête participative.
             </p>
           </v-tooltip>
         </li>
