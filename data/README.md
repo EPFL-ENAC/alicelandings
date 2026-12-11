@@ -6,7 +6,10 @@
 2. `make process`
 3. Round the GeoJSON coordinates to 1 cm. The script writes the result to a new folder and prints the size of each file before and after:
    `python3 round_geojson.py out out-rounded`, then `rsync -a out-rounded/ out/`
-4. Upload the `./out/` folder to the [ENAC-IT4R CDN](https://github.com/EPFL-ENAC/enacit4r-cdn), into a new dated folder. Run the commands from inside `./out/`.
+4. Optional: remove the points that the map cannot show. The script changes only the files whose style draws no dashes, and prints each file that it changes:
+   `python3 simplify_geojson.py out out-simplified`, then `rsync -a out-simplified/ out/`.
+   On the data of 2026-12-10, the GeoJSON files go from 223 MB to 132 MB (48 MB to about 29 MB compressed). The top of the script explains the method and the tolerance.
+5. Upload the `./out/` folder to the [ENAC-IT4R CDN](https://github.com/EPFL-ENAC/enacit4r-cdn), into a new dated folder. Run the commands from inside `./out/`.
 
    `s3cmd` cannot guess the type of `.geojson` and `.sld` files. A file with no type is not compressed by the CDN, so these two kinds get their type by hand:
 
@@ -19,7 +22,7 @@
 
    The CDN keeps the first answer for each URL for one year, with its headers. Never upload over an existing folder.
 
-5. Set `VITE_DATA_URL` in `frontend/.env` to the new folder.
+6. Set `VITE_DATA_URL` in `frontend/.env` to the new folder.
 
 ## What the CDN folder holds
 
@@ -52,6 +55,7 @@ export BUCKET_NAME=...
 ./reupload.sh copy     # inside S3, no download
 ./reupload.sh backup   # the small files only
 ./reupload.sh round
+./reupload.sh simplify # optional, see step 4 above
 ./reupload.sh test
 ./reupload.sh upload
 ./reupload.sh verify
