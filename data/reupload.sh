@@ -12,6 +12,9 @@
 #           not change). "backup-all" downloads them too, and takes hours.
 #   copy    copy OLD to NEW inside S3, with no download
 #   round   copy the backup to ./reupload/new/ and round its GeoJSON files
+#   simplify  optional, after round: remove from the GeoJSON files in
+#           ./reupload/new/ the points that the map cannot show
+#           (simplify_geojson.py). Run it one time only.
 #   test    upload one .geojson and one .sld, and show their type in S3
 #   upload  upload all files
 #   verify  read some files through the CDN
@@ -23,7 +26,7 @@
 # For this reason the script refuses to write into the folder that it reads.
 set -eu
 
-STEP="${1:?step: backup, round, test, upload or verify}"
+STEP="${1:?step: backup, copy, round, simplify, test, upload, verify or share}"
 OLD="${2:-2022-06-28}"
 NEW="${3:-$(date +%F)}"
 : "${BUCKET_NAME:?set BUCKET_NAME}"
@@ -93,6 +96,16 @@ round)
     done
     cp -R "$OUT" "$OUT.tmp"
     python3 "$HERE/round_geojson.py" "$OUT.tmp" "$OUT" | tail -1
+    rm -rf "$OUT.tmp"
+    echo "Files to upload: $(find "$OUT" -type f | wc -l)"
+    ;;
+simplify)
+    [ -d "$OUT" ] || { echo "$OUT does not exist. Run the round step first." >&2; exit 1; }
+    [ ! -e "$OUT.tmp" ] || { echo "$OUT.tmp exists. Remove it first." >&2; exit 1; }
+    # The script reads the .sld next to each .geojson, so it reads $OUT and
+    # writes the changed GeoJSON files to a second folder.
+    python3 "$HERE/simplify_geojson.py" "$OUT" "$OUT.tmp" | tail -1
+    cp -R "$OUT.tmp/." "$OUT/"
     rm -rf "$OUT.tmp"
     echo "Files to upload: $(find "$OUT" -type f | wc -l)"
     ;;
