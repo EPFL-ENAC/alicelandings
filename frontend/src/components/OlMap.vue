@@ -415,6 +415,8 @@ function centroid(ring: Coordinate[] | undefined): Coordinate | undefined {
 
 onMounted(() => olMap?.setTarget(target.value ?? undefined));
 onUnmounted(() => {
+  showPosition.cancel();
+  showHover.cancel();
   // A layer frees its renderer (and a WebGL canvas) only when disposed; the
   // map dispose (ol/Map.js disposeInternal) clears controls, interactions and
   // overlays and sets no target, but leaves the layers.
