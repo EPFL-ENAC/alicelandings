@@ -315,6 +315,7 @@ watch(
             open-strategy="single"
             width="330"
             height="100%"
+            role="presentation"
             @update:opened="openCategory"
           >
             <v-list-group
@@ -325,7 +326,7 @@ watch(
               <template #activator="{ props: activatorProps }">
                 <v-list-item
                   v-bind="activatorProps"
-                  role="listitem"
+                  role="button"
                   :aria-selected="undefined"
                 >
                   <v-list-item-title class="font-weight-black">
