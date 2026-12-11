@@ -23,6 +23,7 @@ import {
   Point,
   Polygon,
 } from "ol/geom";
+import { defaults as defaultInteractions } from "ol/interaction/defaults";
 import type BaseLayerOl from "ol/layer/Base";
 import LayerGroup from "ol/layer/Group";
 import "ol/ol.css";
@@ -120,6 +121,10 @@ olMap = new OlMap({
     // Leaflet snaps to whole zoom levels (zoomSnap 1).
     constrainResolution: true,
   }),
+  // The map has a tabindex (keyboard use). With it, the OpenLayers default
+  // (onFocusOnly true) ignores a drag or a wheel turn until the map has the
+  // focus: the first drag after a click on a layer checkbox did nothing.
+  interactions: defaultInteractions({ onFocusOnly: false }),
   controls: defaultControls({
     rotate: false,
     attributionOptions: { collapsible: false },
