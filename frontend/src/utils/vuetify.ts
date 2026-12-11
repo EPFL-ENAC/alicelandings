@@ -1,4 +1,3 @@
-import { sample } from "lodash";
 import colors from "vuetify/util/colors";
 
 export type Color = typeof colors.red;
@@ -46,5 +45,5 @@ export interface TreeviewItem<V = string> {
 }
 
 export function randomColor(): Color {
-  return sample(ALL_COLORS) ?? colors.blue;
+  return ALL_COLORS[Math.floor(Math.random() * ALL_COLORS.length)];
 }

@@ -15,7 +15,6 @@ import {
   UrlMapItem,
   WmsMapItem,
 } from "@/utils/webMap";
-import { escape, mapValues, omit } from "lodash";
 import Feature, { FeatureLike } from "ol/Feature";
 import GeoJSON from "ol/format/GeoJSON";
 import Point from "ol/geom/Point";
@@ -222,10 +221,9 @@ async function vectorLayer(
       // Leaflet Marker._getPopupAnchor: the popupAnchor of the icon.
       extras.popupAnchor = options.popupAnchor ?? [0, 0];
     }
-    extras.popupHtml = popupHtml(
-      popup,
-      omit(feature.getProperties(), feature.getGeometryName())
-    );
+    const properties = { ...feature.getProperties() };
+    delete properties[feature.getGeometryName()];
+    extras.popupHtml = popupHtml(popup, properties);
     featureExtras.set(feature, extras);
   }
   const source = new VectorSource({ features });
@@ -281,6 +279,19 @@ export function popupAnchorOf(
     : undefined;
 }
 
+const HTML_ESCAPES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+
+/** The value as text that is safe in HTML. Null and undefined give "". */
+function escapeHtml(value: unknown): string {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
+}
+
 /**
  * The popup HTML of the feature properties (without geometry), as
  * the former Leaflet map made it. Undefined without popup or text.
@@ -294,8 +305,8 @@ export function popupHtml(
   }
   // Feature properties come from data files: escape them, so that only
   // the markup written by a popup function reaches the DOM.
-  const escaped: Record<string, string> = mapValues(properties, (value) =>
-    escape(value)
+  const escaped: Record<string, string> = Object.fromEntries(
+    Object.entries(properties).map(([key, value]) => [key, escapeHtml(value)])
   );
   const text: string | undefined =
     typeof popup === "string" ? escaped[popup] : popup(escaped);

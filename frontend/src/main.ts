@@ -3,7 +3,6 @@ import vuetify from "@/plugins/vuetify";
 import router from "@/router";
 import "@/styles/alice-font.scss";
 import "@/styles/main.scss";
-import "@fontsource/roboto";
 import { createPinia } from "pinia";
 import { createApp } from "vue";
 import { addGtag, createGtag } from "vue-gtag";
