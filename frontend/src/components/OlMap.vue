@@ -11,6 +11,7 @@ import { registerProjections, swissResolutions } from "@/utils/ol/projection";
 import { BaseLayer, MapCrs, MapGroupItem, TileMapItem } from "@/utils/webMap";
 import type { FeatureLike } from "ol/Feature";
 import OlMap from "ol/Map";
+import type MapBrowserEvent from "ol/MapBrowserEvent";
 import Overlay from "ol/Overlay";
 import View from "ol/View";
 import { Control, defaults as defaultControls, ScaleLine } from "ol/control";
@@ -84,8 +85,10 @@ let olMap: OlMap | undefined = undefined;
 // OpenLayers objects in it stay plain.
 const layers = shallowReactive<OlMapLayer[]>([]);
 const printing = ref<boolean>(false);
-// In the order of props.dems; null when the DEM failed to open.
-let openedDems: Promise<Dem | null>[] = [];
+// In the order of props.dems; null when the DEM failed to open. Undefined
+// until the pointer first moves over the map: the reader of the altitude
+// files is large, and a visitor who does not hover never needs it.
+let openedDems: Promise<Dem | null>[] | undefined = undefined;
 // Each pointer event takes a new number, so a slow altitude lookup can tell
 // that it is stale.
 let pointermoveId = 0;
@@ -233,7 +236,32 @@ if (baseLayer?.url) {
     .catch((error) => console.error(baseLayer.name, error));
 }
 
-olMap?.on("pointermove", async (event) => {
+/**
+ * Runs the handler one time for each frame, with the latest event. A mouse
+ * sends more events than the screen has frames, and the feature lookup under
+ * the pointer is slow (OpenLayers redraws the near features to find them).
+ */
+function oncePerFrame<E>(handler: (event: E) => void): {
+  (event: E): void;
+  cancel(): void;
+} {
+  let latest: E | undefined = undefined;
+  let frame = 0;
+  const schedule = (event: E): void => {
+    latest = event;
+    frame ||= requestAnimationFrame(() => {
+      frame = 0;
+      handler(latest as E);
+    });
+  };
+  schedule.cancel = (): void => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+  };
+  return schedule;
+}
+
+const showPosition = oncePerFrame(async (event: MapBrowserEvent) => {
   const [lng, lat] = toLonLat(event.coordinate, projection);
   const positionText = `Lat/Lon: (${lat.toFixed(4)}; ${lng.toFixed(4)})`;
   coordinates.value?.replaceChildren(positionText);
@@ -242,6 +270,12 @@ olMap?.on("pointermove", async (event) => {
     ? event.coordinate
     : transform(event.coordinate, projection, "EPSG:2056");
   let altitude: number | null = null;
+  openedDems ??= props.dems.map((url) =>
+    openDem(url).catch((error) => {
+      console.error(url, error);
+      return null;
+    })
+  );
   // The first DEM that has a value here wins.
   for (const dem of openedDems) {
     altitude = (await (await dem)?.valueAt(x, y)) ?? null;
@@ -257,8 +291,11 @@ olMap?.on("pointermove", async (event) => {
     );
   }
 });
+olMap?.on("pointermove", showPosition);
 
 olMap?.getViewport()?.addEventListener("pointerleave", (event) => {
+  showPosition.cancel();
+  showHover.cancel();
   pointermoveId++;
   coordinates.value?.replaceChildren();
   // A touch pointer leaves the viewport when the finger lifts, so a tap must
@@ -281,7 +318,7 @@ const popup = new Overlay({
 olMap?.addOverlay(popup);
 let popupFeature: FeatureLike | undefined = undefined;
 
-olMap?.on("pointermove", (event) => {
+const showHover = oncePerFrame((event: MapBrowserEvent) => {
   if (event.dragging) {
     showPopup(undefined);
     return;
@@ -293,6 +330,7 @@ olMap?.on("pointermove", (event) => {
     target.value.style.cursor = features.length ? "pointer" : "";
   }
 });
+olMap?.on("pointermove", showHover);
 
 olMap?.on("singleclick", (event) =>
   showPopup(featuresAt(event.pixel).find((feature) => popupHtmlOf(feature)))
@@ -387,15 +425,9 @@ onUnmounted(() => {
 
 watch(
   () => props.dems,
-  (urls) => {
-    openedDems = urls.map((url) =>
-      openDem(url).catch((error) => {
-        console.error(url, error);
-        return null;
-      })
-    );
-  },
-  { immediate: true }
+  () => {
+    openedDems = undefined;
+  }
 );
 
 watch(
