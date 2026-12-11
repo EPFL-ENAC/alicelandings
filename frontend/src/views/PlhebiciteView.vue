@@ -2,7 +2,6 @@
 import ColorBox from "@/components/ColorBox.vue";
 import LegendItem from "@/components/LegendItem.vue";
 import LegendSource from "@/components/LegendSource.vue";
-import OlMap from "@/components/OlMap.vue";
 import SimpleDialog from "@/components/SimpleDialog.vue";
 import VimeoPlayer from "@/components/VimeoPlayer.vue";
 import { Metadata } from "@/models/qgis";
@@ -37,10 +36,29 @@ import {
   mdiSquare,
   mdiSquareOutline,
 } from "@mdi/js";
-import { chain, random } from "lodash";
-import { onMounted, ref, shallowRef, watch } from "vue";
+import { defineAsyncComponent, onMounted, ref, shallowRef, watch } from "vue";
 
 const appStore = useAppStore();
+// The map code (OpenLayers) and the map data are the largest downloads of the
+// page. They start after the browser painted the welcome text, so that they
+// do not compete with it.
+const OlMap = defineAsyncComponent(() => import("@/components/OlMap.vue"));
+const mapStarted = ref<boolean>(false);
+onMounted(() => {
+  const start = (): void => {
+    mapStarted.value = true;
+  };
+  // Two frames: the first one paints the page with the welcome dialog.
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(start, { timeout: 1000 });
+      } else {
+        setTimeout(start, 200);
+      }
+    })
+  );
+});
 // What OlMap.vue exposes.
 const webMap = ref<{
   deleteLayer(id: string): void;
@@ -51,6 +69,13 @@ const zoom = ref<number>(22);
 // shallowRef: the items hold class instances, which need not become reactive.
 const selectedTreeviewItems = shallowRef<TreeviewItem<Layer>[][]>([]);
 const openedCategoryIds = ref<CategoryId[]>(["mapping"]);
+// A chapter builds its tree view (up to 100 check boxes) when it opens for
+// the first time, and keeps it after that. Four trees at the start cost more
+// script time than all the map data.
+const builtCategoryIds = ref<Set<CategoryId>>(new Set(openedCategoryIds.value));
+watch(openedCategoryIds, (ids) =>
+  ids.forEach((id) => builtCategoryIds.value.add(id))
+);
 const mapItems = shallowRef<MapGroupItem[]>([]);
 const selectedCategoryId = ref<CategoryId>("mapping");
 const lastSelectedLayerIds = ref<Set<string>>(new Set());
@@ -160,10 +185,9 @@ function clickLayer(index: number, items: unknown): void {
   );
   lastSelectedLayerIds.value = new Set(selectedLayerIds);
   while (newIds.size > 1) {
-    const index = chain(Array.from(newIds))
-      .map((id) => id.lastIndexOf("/"))
-      .max()
-      .value();
+    const index = Math.max(
+      ...Array.from(newIds).map((id) => id.lastIndexOf("/"))
+    );
     newIds = new Set(Array.from(newIds).map((id) => id.substring(0, index)));
   }
   if (newIds.size > 0) {
@@ -181,51 +205,57 @@ function getTreeviewItemProps(item: Record<string, unknown>) {
   return { disabled: item.disabled };
 }
 
-onMounted(() => {
-  const layers = categories[0].layers;
-  const preselectedIndex = random(layers.length - 1);
-  layers[preselectedIndex].selected = true;
-
+// One layer of the first chapter is on at the start. Chosen here and not in
+// onMounted, so that the page renders once and not twice.
+const preselectedLayers = categories[0].layers;
+preselectedLayers[
+  Math.floor(Math.random() * preselectedLayers.length)
+].selected = true;
+selectedTreeviewItems.value = treeviewItems.map((items) =>
   // The tree view takes leaf items only: select the leaves of the layer.
-  selectedTreeviewItems.value = treeviewItems.map((items) =>
-    items.filter((item) => item.value.selected).flatMap(getLeaves)
-  );
-});
+  items.filter((item) => item.value.selected).flatMap(getLeaves)
+);
 
 watch(fullscreen, () => window.dispatchEvent(new Event("resize")));
-watch(selectedTreeviewItems, async (value) => {
-  let zIndex = 0;
-  const items: MapGroupItem[] = await Promise.all(
-    value
-      .flat()
-      .flatMap((item) => item.children ?? [item])
-      .map(async (item) => {
-        const mapItems = await Promise.all(
-          (item.value.items ?? [])
-            .filter((layerItem): layerItem is LayerItem => !!layerItem)
-            .map((layerItem) => getMapItem(layerItem))
-        ).then((items) => items.flat());
-        return {
-          id: item.id,
-          zIndex: zIndex--,
-          children: mapItems,
-        } as MapGroupItem;
-      })
-  );
-  items.push({
-    id: "repere",
-    zIndex: zIndex--,
-    children: [
-      new UrlMapItem(
-        getDataUrl("general/repere/general_background_repere.geojson"),
-        {
-          styleUrl: getDataUrl("general/repere/general_background_repere.sld"),
-        }
-      ),
-    ],
-  });
-  mapItems.value = items;
-});
+watch(
+  selectedTreeviewItems,
+  async (value) => {
+    let zIndex = 0;
+    const items: MapGroupItem[] = await Promise.all(
+      value
+        .flat()
+        .flatMap((item) => item.children ?? [item])
+        .map(async (item) => {
+          const mapItems = await Promise.all(
+            (item.value.items ?? [])
+              .filter((layerItem): layerItem is LayerItem => !!layerItem)
+              .map((layerItem) => getMapItem(layerItem))
+          ).then((items) => items.flat());
+          return {
+            id: item.id,
+            zIndex: zIndex--,
+            children: mapItems,
+          } as MapGroupItem;
+        })
+    );
+    items.push({
+      id: "repere",
+      zIndex: zIndex--,
+      children: [
+        new UrlMapItem(
+          getDataUrl("general/repere/general_background_repere.geojson"),
+          {
+            styleUrl: getDataUrl(
+              "general/repere/general_background_repere.sld"
+            ),
+          }
+        ),
+      ],
+    });
+    mapItems.value = items;
+  },
+  { immediate: true }
+);
 </script>
 
 <template>
@@ -306,6 +336,7 @@ watch(selectedTreeviewItems, async (value) => {
               <!-- eslint-disable-next-line vue/no-v-html -->
               <p class="mx-3" v-html="item.description" />
               <v-treeview
+                v-if="builtCategoryIds.has(item.id)"
                 :model-value="selectedTreeviewItems[index]"
                 density="compact"
                 :items="treeviewItems[index]"
@@ -666,16 +697,20 @@ watch(selectedTreeviewItems, async (value) => {
       </div>
       <v-divider vertical />
       <div class="flex-grow-1 d-flex flex-column">
-        <ol-map
-          ref="webMap"
-          :center="center"
-          :base-layers="baseLayers"
-          :dems="dems"
-          :items="mapItems"
-          :min-zoom="minZoom"
-          :max-zoom="maxZoom"
-          :zoom="zoom"
-        />
+        <!-- This box keeps the place of the map until the map code loads. -->
+        <div class="full-height" style="min-height: 200px">
+          <ol-map
+            v-if="mapStarted"
+            ref="webMap"
+            :center="center"
+            :base-layers="baseLayers"
+            :dems="dems"
+            :items="mapItems"
+            :min-zoom="minZoom"
+            :max-zoom="maxZoom"
+            :zoom="zoom"
+          />
+        </div>
         <v-divider />
         <div v-if="!fullscreen" class="d-flex flex-row">
           <div class="flex-even legend">

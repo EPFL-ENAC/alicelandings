@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { mdiClose } from "@mdi/js";
-import { onMounted, ref } from "vue";
+import { ref } from "vue";
 
 const props = withDefaults(
   defineProps<{
@@ -17,17 +17,18 @@ const props = withDefaults(
   }
 );
 
-const dialog = ref<boolean>(false);
-
-onMounted(() => {
-  if (props.open) {
-    dialog.value = true;
-  }
-});
+// A dialog that is open at the start (the welcome text) shows in the first
+// paint and has no animation: its text is the largest element of the page,
+// and the browser counts it only when the opening animation ends.
+const dialog = ref<boolean>(props.open);
 </script>
 
 <template>
-  <v-dialog v-model="dialog" :width="width">
+  <v-dialog
+    v-model="dialog"
+    :width="width"
+    :transition="open ? false : undefined"
+  >
     <template #activator="{ props: activatorProps }">
       <slot name="activator" :props="activatorProps" />
     </template>
