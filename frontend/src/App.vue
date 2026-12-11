@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CookieBanner from "@/components/CookieBanner.vue";
 import { useAppStore } from "@/stores/app";
 import { mdiClose } from "@mdi/js";
 import { ref } from "vue";
@@ -35,6 +36,7 @@ const mobileWarning = ref(useDisplay().xs.value);
         </v-btn>
       </v-sheet>
     </v-bottom-sheet>
+    <cookie-banner />
   </v-app>
 </template>
 
