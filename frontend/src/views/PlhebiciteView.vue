@@ -83,7 +83,7 @@ const lastSelectedLayerId = ref<string>("");
 const fullscreen = ref<boolean>(false);
 
 async function getMapItem(layerItem: LayerItem): Promise<MapItem[]> {
-  if (!layerItem.url.startsWith("https://")) {
+  if (!/^https?:\/\//.test(layerItem.url)) {
     layerItem.url = getDataUrl(layerItem.url);
   }
   switch (layerItem.type) {
@@ -220,12 +220,14 @@ watch(fullscreen, () => window.dispatchEvent(new Event("resize")));
 watch(
   selectedTreeviewItems,
   async (value) => {
-    let zIndex = 0;
+    // The draw order is the order of the selection: the first item is on
+    // top. The index gives it, and not a counter that each item reads after
+    // its own files are ready: the order then changed with the load time.
     const items: MapGroupItem[] = await Promise.all(
       value
         .flat()
         .flatMap((item) => item.children ?? [item])
-        .map(async (item) => {
+        .map(async (item, index) => {
           const mapItems = await Promise.all(
             (item.value.items ?? [])
               .filter((layerItem): layerItem is LayerItem => !!layerItem)
@@ -233,14 +235,14 @@ watch(
           ).then((items) => items.flat());
           return {
             id: item.id,
-            zIndex: zIndex--,
+            zIndex: -index,
             children: mapItems,
           } as MapGroupItem;
         })
     );
     items.push({
       id: "repere",
-      zIndex: zIndex--,
+      zIndex: -items.length,
       children: [
         new UrlMapItem(
           getDataUrl("general/repere/general_background_repere.geojson"),
