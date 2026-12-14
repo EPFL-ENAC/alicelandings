@@ -1,0 +1,11 @@
+{
+  "name": "alicelandings-visual-tests",
+  "private": true,
+  "type": "module",
+  "description": "Scripts that compare two builds of the site with pictures",
+  "dependencies": {
+    "pixelmatch": "^8.0.0",
+    "playwright-core": "^1.65.2",
+    "pngjs": "^7.0.0"
+  }
+}
