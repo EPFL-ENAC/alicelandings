@@ -6,7 +6,7 @@ COPY ./ .
 RUN npm run build && node compress.mjs dist/assets
 
 # nginx as user 101 on port 8080, pinned by digest (nginx 1.30, stable).
-FROM nginx/nginx-unprivileged:stable-alpine-slim@sha256:169b069632fc542f6cee7a4bc7df2c50c27364faa26df14a0fbff44ea2092607 AS production-stage
+FROM nginx/nginx-unprivileged:stable-alpine-slim@sha256:2f4941bde3c236817a85477f838e0a327cca4f221a20d01bcd49d5b34153636f AS production-stage
 # Trivy stops the deploy on a HIGH or CRITICAL finding that has a fix. This
 # upgrade takes the fixes that the base image does not have yet.
 # GIT_SHA changes on each commit, so the upgrade never comes from the cache.
